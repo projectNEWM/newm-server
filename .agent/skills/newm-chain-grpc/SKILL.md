@@ -90,10 +90,9 @@ grpcurl \
   ...
 ```
 
-If `NEWM_CHAIN_JWT` is absent and the user authorizes local test credentials, a local test token
-can be found in
-`newm-server/src/test/kotlin/io/newm/server/grpc/GrpcTests.kt`. Read or extract it only for the
-current process. Do not copy it into this skill, another tracked file, a progress update, or the
+If `NEWM_CHAIN_JWT` is absent, ask the user for an authorized token or guide them to mint a
+local user JWT via `newm-chain`'s built-in `JWT <username>` CLI argument against their local
+instance. Do not copy any token into this skill, another tracked file, a progress update, or the
 final response. Never print a token while diagnosing authentication.
 
 Report only which credential source was used and whether authentication succeeded. If no

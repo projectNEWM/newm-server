@@ -1,216 +1,99 @@
-# 🏗️ NEWM Server System Architecture
-
-> **Source of truth for system-wide architectural decisions.**
-
-This document provides the definitive overview of the NEWM Server system architecture, module relationships, and core design patterns.
-
----
+# NEWM Chain Architecture
 
 ## System Overview
 
-NEWM Server is the backend for the NEWM music platform on Cardano. It enables artists to distribute, tokenize, and earn from their music through NFTs and streaming royalties.
+`newm-chain` is a Cardano blockchain indexer, address and native-asset monitor, transaction builder, and gRPC server (`newmchain.NewmChain`).
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                            NEWM PLATFORM                                     │
-├──────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  ┌─────────────┐     REST API       ┌─────────────────────────────────────┐  │
-│  │ Mobile Apps │◄──────────────────►│          newm-server                │  │
-│  │   Portal    │                    │           (Ktor)                    │  │
-│  └─────────────┘                    └───────────┬───────────────────────┬─┘  │
-│                                                 │                       │    │
-│  ┌─────────────┐     REST API                   │                       │    │
-│  │ newm-admin  │◄───────────────────────────────┤                       │    │
-│  │ (Rust/GPUI) │                                │                       │    │
-│  └─────────────┘                    ┌───────────┼───────────────────────┤    │
-│                                     │           │                       │    │
-│                                     ▼           ▼                       ▼    │
-│               ┌──────────────────┐   ┌─────────────────┐   ┌───────────────┐ │
-│               │   PostgreSQL     │   │   newm-chain    │   │   AWS SDK     │ │
-│               │   (Exposed ORM)  │   │    (gRPC)       │   │ (S3,SQS,KMS)  │ │
-│               └──────────────────┘   └────────┬────────┘   └───────────────┘ │
-│                                               │                              │
-│                                               ▼                              │
-│                                      ┌─────────────────┐                     │
-│                                      │ Cardano (Ogmios)│                     │
-│                                      └─────────────────┘                     │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Module Reference
-
-### Backend Modules
-
-| Module | Package | Responsibility |
-|--------|---------|----------------|
-| `newm-server` | `io.newm.server` | REST API, business logic, Ktor routes |
-| `newm-shared` | `io.newm.shared` | Shared utilities, serialization, auth |
-| `newm-chain` | `io.newm.chain` | Cardano gRPC server (Ogmios interface) |
-| `newm-chain-db` | `io.newm.chain.database` | Blockchain data persistence |
-| `newm-chain-grpc` | `io.newm.chain.grpc` | gRPC protocol definitions |
-| `newm-tx-builder` | `io.newm.txbuilder` | Cardano transaction building |
-| `newm-chain-util` | `io.newm.chain.util` | Chain utilities |
-| `newm-objectpool` | `io.newm.objectpool` | Object pooling utilities |
-
-### Desktop Applications
-
-| Module | Language | Framework | Responsibility |
-|--------|----------|-----------|----------------|
-| `newm-admin` | Rust | GPUI + gpui-component | Admin desktop app for earnings/refunds management |
-
-**newm-admin Details:**
-- **UI Framework**: GPUI (GPU-accelerated, from Zed editor)
-- **HTTP Client**: reqwest with async-compat bridge for GPUI async compatibility
-- **Auth**: JWT-based, validates `admin: true` claim
-- **Environments**: Garage (dev) / Studio (prod)
-- **Platforms**: Linux, macOS, Windows
-
-See [/admin workflow](../workflows/admin.md) for development commands.
-
-### Feature Domains (in newm-server)
-
-| Feature | Path | Responsibility |
-|---------|------|----------------|
-| `user` | `features/user/` | User accounts, OAuth, verification |
-| `song` | `features/song/` | Song metadata, audio processing |
-| `earnings` | `features/earnings/` | Artist earnings management |
-| `distribution` | `features/distribution/` | Music distribution to DSPs |
-| `minting` | `features/minting/` | NFT minting on Cardano |
-| `collaboration` | `features/collaboration/` | Artist collaborations |
-| `marketplace` | `features/marketplace/` | NFT marketplace |
-| `playlist` | `features/playlist/` | Playlist management |
-| `cardano` | `features/cardano/` | Cardano wallet operations |
-| `walletconnection` | `features/walletconnection/` | Wallet linking |
-
----
-
-## Core Design Patterns
-
-### Ktor Routes
-
-```kotlin
-// Location: io.newm.server.features/{feature}/{Feature}Routes.kt
-
-fun Route.songRoutes() {
-    authenticate(AUTH_JWT) {
-        route("/v1/songs") {
-            get {
-                val songs = songRepository.getAll(filters, offset, limit)
-                call.respond(songs)
-            }
-            post {
-                val request = call.receive<CreateSongRequest>()
-                val songId = songRepository.add(request)
-                call.respond(HttpStatusCode.Created, songId)
-            }
-        }
-    }
-}
-```
-
-### Koin Dependency Injection
-
-```kotlin
-// Location: io.newm.server.features/{feature}/{Feature}KoinModule.kt
-
-val songKoinModule = module {
-    single<SongRepository> { SongRepositoryImpl(get()) }
-}
-
-// Installation in Application.kt
-install(Koin) {
-    modules(songKoinModule, userKoinModule, /* ... */)
-}
-```
-
-### Repository Pattern
-
-```kotlin
-// Interface
-interface SongRepository {
-    suspend fun add(song: Song): SongId
-    suspend fun get(songId: SongId): Song
-    suspend fun getAll(filters: SongFilters, offset: Int, limit: Int): List<Song>
-}
-
-// Implementation with Exposed ORM
-class SongRepositoryImpl : SongRepository {
-    override suspend fun get(songId: SongId): Song = transaction {
-        SongEntity.findById(songId)?.toModel() ?: throw NotFoundException()
-    }
-}
-```
-
-### Exposed ORM Pattern
-
-```kotlin
-// Table definition
-object SongTable : UUIDTable(name = "songs") {
-    val title = text("title")
-    val ownerId = reference("owner_id", UserTable)
-    val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
-}
-
-// Entity class
-class SongEntity(id: EntityID<UUID>) : UUIDEntity(id) {
-    companion object : UUIDEntityClass<SongEntity>(SongTable)
-    var title by SongTable.title
-    var owner by UserEntity referencedOn SongTable.ownerId
-}
+┌───────────────────────────┐
+│       gRPC Clients        │
+│ (Bearer JWT, TLS/Plain)   │
+└─────────────┬─────────────┘
+              │ HTTP/2 gRPC (:3737)
+              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                         newm-chain                              │
+│  ┌─────────────────────┐  ┌────────────────┐  ┌──────────────┐  │
+│  │  NewmChainService   │  │  BlockDaemon   │  │MonitorAddress│  │
+│  │  (gRPC endpoints)   │  │ (chain sync)   │  │   Daemon     │  │
+│  └──────────┬──────────┘  └───────┬────────┘  └──────┬───────┘  │
+│             │                     │                  │          │
+│  ┌──────────┴──────────┐  ┌───────┴──────────────────┴───────┐  │
+│  │   newm-tx-builder   │  │     newm-chain-node-client       │  │
+│  │ (CBOR tx building)  │  │ (UTxORPC: Sync / Query / Submit) │  │
+│  └─────────────────────┘  └──────────────────┬───────────────┘  │
+│                                              │                  │
+│  ┌───────────────────────────────────────────┴───────────────┐  │
+│  │                    newm-chain-db                          │  │
+│  │          (Exposed ORM + Flyway + PostgreSQL)              │  │
+│  └───────────────────────────────────────────────────────────┘  │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │ UTxORPC (UDS or TCP)
+                                ▼
+                    ┌───────────────────────┐
+                    │     Cardano Node      │
+                    └───────────────────────┘
 ```
 
 ---
 
-## Integration Points
+## Module Architecture
 
-### Cardano (newm-chain)
-- **Interface**: gRPC via Ogmios
-- **Purpose**: Query UTXOs, submit transactions, monitor chain
-- **Port**: 3737 (default)
+| Module | Package | Responsibility | Published to Maven Central |
+|--------|---------|----------------|----------------------------|
+| `newm-chain` | `io.newm.chain` | Main executable: gRPC server, `BlockDaemon`, `MonitorAddressDaemon`, Koin DI, Sentry, Flyway init | No (Shadow JAR / Docker) |
+| `newm-chain-db` | `io.newm.chain.database` | Exposed tables, entities, repositories (`ChainRepository`, `LedgerRepository`, `UsersRepository`), Flyway Kotlin migrations | No |
+| `newm-chain-grpc` | `io.newm.chain.grpc` | Protobuf contract (`newm_chain.proto`) and generated gRPC-Kotlin client/server stubs | `io.newm.server:newm-chain-grpc` |
+| `newm-chain-node-client` | `io.newm.chain.node.client` | UTxORPC gRPC clients (`UtxoRpcChainSyncClient`, `UtxoRpcLedgerQueryClient`, `UtxoRpcTxSubmissionClient`) | No |
+| `newm-chain-util` | `io.newm.chain.util` | Cardano cryptography (Blake2b, Bech32), CBOR decoding, chain point/slot math, client interfaces | `io.newm.server:newm-chain-util` |
+| `newm-tx-builder` | `io.newm.txbuilder` | Cardano transaction construction, min-UTxO calculation, script/key signing | `io.newm.server:newm-tx-builder` |
+| `ktor-grpc` | `io.newm.ktor.server.grpc` | Custom Ktor `ApplicationEngine` wrapping `io.grpc.ServerBuilder` | `io.newm.server:ktor-grpc` |
+| `newm-objectpool` | `io.newm.objectpool` | Coroutine-friendly suspendable object pool | `io.newm:newm-objectpool` |
 
-### AWS Services
-- **S3**: Audio file storage
-- **SQS**: Async job processing
-- **KMS**: Key management
-- **Secrets Manager**: Configuration secrets
+### Dependency Graph
 
-### External APIs
-- **Arweave**: Permanent audio storage
-- **Cloudinary**: Image processing
-- **NFTCDN**: NFT metadata serving
-- **Idenfy**: KYC verification
-- **PayPal**: Payment processing
-- **DripDropz**: Token distribution
-
----
-
-## Environment Configuration
-
-### Environments
-- `garage` — Development/testing
-- `studio` — Production
-
-### Required Configuration
-See `.env.sample` for environment variables. Secrets are stored in AWS Secrets Manager.
-
----
-
-## Build & Deploy Overview
-
-See [`/workflows/build.md`](../workflows/build.md) for detailed build instructions.
-
-### Quick Reference
-
-```bash
-# Full build
-./gradlew build
-
-# Fat JAR for deployment
-./gradlew shadowJar
-
-# Run locally
-./gradlew :newm-server:run
 ```
+newm-chain
+├── ktor-grpc
+├── newm-chain-db ──────────────► newm-chain-util
+├── newm-chain-grpc
+├── newm-chain-node-client ─────► newm-chain-util
+├── newm-chain-util
+├── newm-objectpool
+└── newm-tx-builder ────────────► newm-chain-grpc, newm-chain-util
+```
+
+---
+
+## Core Runtime Components (in `newm-chain`)
+
+### Application Bootstrap (`Application.kt`)
+1. Configures Logback log level (`INFO`, `DEBUG`, or `TRACE` via CLI args) and logs JVM startup info (`io.newm.chain.logging.printJvmCommandLine`).
+2. Starts Ktor using `io.newm.ktor.server.grpc.EngineMain.main(args, GrpcConfig.init)`.
+3. `Application.module()` initializes:
+   - Sentry (`initializeSentry()`)
+   - PostgreSQL connection pool (HikariCP) + Flyway migrations + Exposed (`initializeDatabase()`)
+   - Koin DI (`installDependencyInjection()`)
+   - Either CLI JWT user creation (`JWT <username>` arg) or background daemons (`initializeDaemons()`)
+
+### gRPC Server & Security (`io.newm.chain.grpc`)
+- **`GrpcConfig`**: Configures Netty gRPC keepalive, max connection age, `JwtAuthorizationServerInterceptor`, and optional PEM TLS with automatic 60-second hot-reload via Ayza `SSLFactory`.
+- **`NewmChainService`**: Implements `newmchain.NewmChain` RPCs (live UTxOs, address/asset monitoring streams, transaction info, datum/stake/epoch queries, wallet derivation, transaction building, submission, and distributed mutexes).
+- **`GrpcKoinModule`**: Wires `CardanoNodeChannelFactory` (UDS or TCP) and the UTxORPC clients into Koin.
+
+### Background Daemons (`io.newm.chain.daemon`)
+- **`Daemon`**: Base coroutine scope interface with `SupervisorJob`, `Dispatchers.IO`, and fatal exception handling.
+- **`BlockDaemon`**: Syncs blocks from Cardano node via `ChainSyncClient`, persists chain blocks, UTxOs, native assets, metadata, stake registrations/delegations, and raw transactions into PostgreSQL, and handles rollbacks.
+- **`MonitorAddressDaemon`**: Dedicated per-address chain sync/monitoring daemon for configured `newmchain.monitorAddresses`.
+
+---
+
+## Configuration & Deployment
+
+- Configuration file: `newm-chain/src/main/resources/application.conf` (HOCON with env var overrides for database, JWT, gRPC port/TLS, Cardano node UTxORPC transport, Sentry).
+- Container build: `newm-chain/Dockerfile` (builds `:newm-chain:shadowJar` and runs on `amazoncorretto:21-alpine` with ZGC).
+- Local stack: `newm-chain/docker-compose.yml`.
+
+---
+
+**Last Updated:** December 2026

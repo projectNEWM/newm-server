@@ -10,6 +10,7 @@ import io.newm.chain.cardano.toLedgerAssetMetadataItem
 import io.newm.chain.database.repository.ChainRepository
 import io.newm.chain.database.repository.LedgerRepository
 import io.newm.chain.database.repository.TransactionInfoIntegrityException
+import io.newm.chain.di.inject
 import io.newm.chain.ledger.SubmittedTransactionCache
 import io.newm.chain.model.toNativeAssetMap
 import io.newm.chain.util.Bech32
@@ -31,7 +32,6 @@ import io.newm.chain.util.model.DecodedBlock
 import io.newm.chain.util.model.TxEvalResult
 import io.newm.chain.util.toCreatedUtxoMap
 import io.newm.chain.util.toHexString
-import io.newm.shared.koin.inject
 import io.newm.txbuilder.TransactionBuilder
 import io.newm.txbuilder.ktx.cborHexToPlutusData
 import io.newm.txbuilder.ktx.verify

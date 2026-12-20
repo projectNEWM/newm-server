@@ -19,7 +19,7 @@
 ### Correctness Issues
 - Logic errors that could cause exceptions or incorrect behavior
 - Race conditions in concurrent code (Kotlin coroutines)
-- Resource leaks (database connections, file handles)
+- Resource leaks (database connections, file handles, gRPC channels)
 - Off-by-one errors or boundary conditions
 - Improper null handling (use null-safe operators in Kotlin)
 - Optional types that don't need to be optional
@@ -36,26 +36,21 @@
 - Exposed ORM anti-patterns (N+1 queries, missing transactions)
 - gRPC service implementation issues
 
-
-
 ## Project-Specific Context
 
-- This is a **Kotlin/Ktor** backend (100% Kotlin, no frontend in this repo)
-- Backend modules: Multi-module Gradle project with Ktor
-  - `newm-server` - Main REST API server (Ktor/CIO)
-  - `newm-chain` - Cardano blockchain monitor/indexer (gRPC server)
-  - `newm-chain-db` - Database layer for chain module
-  - `newm-chain-grpc` - gRPC definitions and client
-  - `newm-chain-util` - Cardano utility functions
+- This is a **Kotlin/Ktor gRPC** backend (100% Kotlin, no frontend in this repo) for Cardano blockchain indexing, querying, monitoring, and transaction building.
+- Multi-module Gradle project (Kotlin DSL) with configuration cache enabled:
+  - `newm-chain` - Cardano blockchain monitor/indexer and gRPC server
+  - `newm-chain-db` - PostgreSQL/Exposed persistence layer and Flyway migrations
+  - `newm-chain-grpc` - Protobuf/gRPC definitions and generated Kotlin stubs
+  - `newm-chain-node-client` - UTxORPC Cardano node client (UDS/TCP gRPC)
+  - `newm-chain-util` - Cardano cryptography, CBOR, address, and chain utilities
   - `newm-tx-builder` - Cardano transaction builder
-  - `newm-shared` - Shared utilities across modules
-  - `newm-objectpool` - Object pooling utilities
-  - `ktor-grpc` - Custom Ktor gRPC integration
-- Build tool: Gradle (Kotlin DSL) with configuration cache enabled
-- Database: Exposed ORM for persistence
-- Cardano blockchain integration throughout multiple modules
+  - `ktor-grpc` - Custom Ktor gRPC application engine
+  - `newm-objectpool` - Suspendable object pooling utilities
+- Database: PostgreSQL with Exposed ORM and Flyway migrations
 - Dependency injection: Koin
-- Deploys to AWS Elastic Beanstalk via CodePipeline
+- Build tool: Gradle on Java 21
 
 ## CI Pipeline Context
 
@@ -63,22 +58,9 @@
 
 ### What Our CI Checks
 
-**Kotlin/Backend checks** (`.github/workflows/test.yml`):
-- `./gradlew test -PisGithubActions` - All Kotlin tests across submodules
-- Uses JDK 21 (Zulu distribution)
-
-**Ktlint checks** (`.github/workflows/ktlint.yml`):
-- Downloads and verifies ktlint binary (SHA256 + PGP signature)
-- Runs `ktlint '**/*.kt*' '!**/generated/**'` for linting
-- Uses ktlint v1.8.0
-
-**Deployment** :
-- Auto-deploys master branch to AWS Elastic Beanstalk through AWS Code Pipeline
-
-**Setup steps CI performs:**
-- Caches Gradle dependencies with configuration cache
-- Runs with `-PisGithubActions` flag
-
+**NEWM Chain CI** (`.github/workflows/newm-chain.yml`):
+- **Lint (`ktlint`)**: Downloads and verifies ktlint v1.8.0 (SHA256 + PGP signature) and runs `ktlint '**/*.kt*' '!**/generated/**'`
+- **Test (`build`)**: Runs `./gradlew test` on JDK 21 (Zulu distribution)
 
 ## Skip These (Low Value)
 

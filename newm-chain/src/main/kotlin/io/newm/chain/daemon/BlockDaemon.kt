@@ -36,9 +36,8 @@ import io.newm.chain.util.model.ChainMetadataMap
 import io.newm.chain.util.model.ChainPoint
 import io.newm.chain.util.model.ChainSyncEvent
 import io.newm.chain.util.model.DecodedBlock
-import io.newm.shared.daemon.Daemon
-import io.newm.shared.daemon.Daemon.Companion.RETRY_DELAY_MILLIS
-import io.newm.shared.ktx.getConfigBoolean
+import io.newm.chain.daemon.Daemon.Companion.RETRY_DELAY_MILLIS
+import io.newm.chain.ktx.getConfigBoolean
 import io.newm.txbuilder.ktx.cborHexToPlutusData
 import java.io.ByteArrayOutputStream
 import java.math.BigInteger

@@ -1,10 +1,10 @@
 ---
-description: Build all project modules (backend)
+description: Build all project modules
 ---
 
 # Build Workflow
 
-Quick commands and procedures for building all NEWM Server modules.
+Quick commands and procedures for building all NEWM Chain modules.
 
 ## Quick Commands
 
@@ -19,7 +19,7 @@ Quick commands and procedures for building all NEWM Server modules.
 
 // turbo
 ```bash
-./gradlew shadowJar
+./gradlew :newm-chain:shadowJar
 ```
 
 ### Clean Build
@@ -29,55 +29,28 @@ Quick commands and procedures for building all NEWM Server modules.
 ./gradlew clean build
 ```
 
----
-
-## Build Specific Modules
+### Module-Specific Builds
 
 ```bash
-# Main server
-./gradlew :newm-server:build
-
-# Blockchain chain sync
 ./gradlew :newm-chain:build
-
-# Transaction builder
+./gradlew :newm-chain-db:build
+./gradlew :newm-chain-grpc:build
+./gradlew :newm-chain-node-client:build
+./gradlew :newm-chain-util:build
 ./gradlew :newm-tx-builder:build
+./gradlew :ktor-grpc:build
+./gradlew :newm-objectpool:build
 ```
 
----
-
-## Lint Check
+### Lint Check
 
 // turbo
 ```bash
 ./gradlew ktlintCheck
 ```
 
-// turbo
-```bash
-./gradlew ktlintFormat  # Auto-fix
-```
-
----
-
-## Dependency Updates Check
+### Docker Image Build
 
 ```bash
-./gradlew dependencyUpdates
-```
-
----
-
-## Troubleshooting
-
-### Build Cache Issues
-
-```bash
-./gradlew clean build --refresh-dependencies
-```
-
-### Memory Issues
-
-```bash
-./gradlew build -Dorg.gradle.jvmargs="-Xmx4g"
+docker build -f newm-chain/Dockerfile -t newm-chain:latest .
 ```

@@ -61,29 +61,9 @@ object Dependencies {
 
         const val SERVER_CORE = "io.ktor:ktor-server-core:$VERSION"
         const val SERVER_CIO = "io.ktor:ktor-server-cio:$VERSION"
-        const val SERVER_CONTENT_NEGOTIATION = "io.ktor:ktor-server-content-negotiation:$VERSION"
         const val SERVER_HOST_COMMON = "io.ktor:ktor-server-host-common:$VERSION"
-        const val SERVER_CALL_LOGGING = "io.ktor:ktor-server-call-logging:$VERSION"
-        const val SERVER_STATUS_PAGES = "io.ktor:ktor-server-status-pages:$VERSION"
-        const val SERVER_CORS = "io.ktor:ktor-server-cors:$VERSION"
-        const val SERVER_AUTH = "io.ktor:ktor-server-auth:$VERSION"
         const val SERVER_AUTH_JWT = "io.ktor:ktor-server-auth-jwt:$VERSION"
-        const val SERVER_HTML_BUILDER = "io.ktor:ktor-server-html-builder:$VERSION"
-        const val SERVER_COMPRESSION = "io.ktor:ktor-server-compression:$VERSION"
-        const val SERVER_COMPRESSION_ZSTD = "io.ktor:ktor-server-compression-zstd:$VERSION"
-        const val CLIENT_CORE = "io.ktor:ktor-client-core:$VERSION"
-        const val CLIENT_CIO = "io.ktor:ktor-client-cio:$VERSION"
-        const val CLIENT_OKHTTP = "io.ktor:ktor-client-okhttp:$VERSION"
-        const val CLIENT_AUTH = "io.ktor:ktor-client-auth:$VERSION"
-        const val CLIENT_CONTENT_NEGOTIATION = "io.ktor:ktor-client-content-negotiation:$VERSION"
-        const val CLIENT_LOGGING = "io.ktor:ktor-client-logging:$VERSION"
-        const val CLIENT_MOCK = "io.ktor:ktor-client-mock:$VERSION"
-        const val CLIENT_SERIALIZATION = "io.ktor:ktor-client-serialization:$VERSION"
-        const val SERIALIZATION = "io.ktor:ktor-serialization:$VERSION"
-        const val SERIALIZATION_JSON = "io.ktor:ktor-serialization-kotlinx-json:$VERSION"
         const val SERVER_TESTS = "io.ktor:ktor-server-test-host:$VERSION"
-        const val SERVER_FORWARDED_HEADER = "io.ktor:ktor-server-forwarded-header:$VERSION"
-        const val SERVER_SWAGGER = "io.ktor:ktor-server-swagger:$VERSION"
     }
 
     object LogBack {
@@ -97,7 +77,6 @@ object Dependencies {
         private const val VERSION_TEST = Versions.KOIN_TEST
 
         const val KTOR = "io.insert-koin:koin-ktor3:$VERSION"
-        const val TEST = "io.insert-koin:koin-test:$VERSION_TEST"
         const val JUNIT = "io.insert-koin:koin-test-junit5:$VERSION_TEST"
     }
 
@@ -141,18 +120,6 @@ object Dependencies {
         const val ALL = "com.github.ben-manes.caffeine:caffeine:$VERSION"
     }
 
-    object JBCrypt {
-        private const val VERSION = Versions.JBCRYPT
-
-        const val ALL = "at.favre.lib:bcrypt:$VERSION"
-    }
-
-    object ApacheCommonsEmail {
-        private const val VERSION = Versions.APACHE_COMMONS_EMAIL
-
-        const val ALL = "org.apache.commons:commons-email:$VERSION"
-    }
-
     object ApacheCommonsCodec {
         private const val VERSION = Versions.APACHE_COMMONS_CODEC
 
@@ -163,36 +130,6 @@ object Dependencies {
         private const val VERSION = Versions.APACHE_COMMONS_NUMBERS
 
         const val FRACTION = "org.apache.commons:commons-numbers-fraction:$VERSION"
-    }
-
-    object ApacheCommonsNet {
-        private const val VERSION = Versions.APACHE_COMMONS_NET
-
-        const val ALL = "commons-net:commons-net:$VERSION"
-    }
-
-    object ApacheCurators {
-        private const val VERSION = Versions.APACHE_CURATORS
-
-        const val RECEIPES = "org.apache.curator:curator-recipes:$VERSION"
-    }
-
-    object ApacheTika {
-        private const val VERSION = Versions.APACHE_TIKA
-
-        const val CORE = "org.apache.tika:tika-core:$VERSION"
-    }
-
-    object JAudioTagger {
-        private const val VERSION = Versions.J_AUDIO_TAGGER
-
-        const val ALL = "net.jthink:jaudiotagger:$VERSION"
-    }
-
-    object JSoup {
-        private const val VERSION = Versions.JSOUP
-
-        const val ALL = "org.jsoup:jsoup:$VERSION"
     }
 
     object BouncyCastle {
@@ -207,35 +144,6 @@ object Dependencies {
         const val EDDSA = "net.i2p.crypto:eddsa:$VERSION"
     }
 
-    object SpringSecurity {
-        private const val VERSION = Versions.SPRING_SECURITY
-
-        const val CORE = "org.springframework.security:spring-security-core:$VERSION"
-    }
-
-    object Cloudinary {
-        private const val VERSION = Versions.CLOUDINARY
-
-        const val ALL = "com.cloudinary:cloudinary-http44:$VERSION"
-    }
-
-    object Aws {
-        private const val VERSION = Versions.AWS
-
-        const val BOM = "software.amazon.awssdk:bom:$VERSION"
-        const val CLOUDFRONT = "software.amazon.awssdk:cloudfront"
-        const val S3 = "software.amazon.awssdk:s3"
-        const val SQS = "software.amazon.awssdk:sqs"
-        const val KMS = "software.amazon.awssdk:kms"
-        const val SECRETS_MANAGER = "software.amazon.awssdk:secretsmanager"
-        const val EC2 = "software.amazon.awssdk:ec2"
-        const val IMDS = "software.amazon.awssdk:imds"
-    }
-
-    object Zensum {
-        const val HEALTH_CHECK = "cc.rbbl:ktor-health-check:2.0.0"
-    }
-
     object JUnit {
         private const val VERSION = Versions.JUNIT
 
@@ -244,12 +152,6 @@ object Dependencies {
         const val JUPITER_PARAMS = "org.junit.jupiter:junit-jupiter-params"
         const val JUPITER_ENGINE = "org.junit.jupiter:junit-jupiter-engine"
         const val JUPITER_PLATFORM = "org.junit.platform:junit-platform-launcher"
-    }
-
-    object Cbor {
-        private const val VERSION = Versions.CBOR
-
-        const val CBOR = "io.newm:com.google.iot.cbor:$VERSION"
     }
 
     object Mockk {
@@ -315,12 +217,6 @@ object Dependencies {
         const val PROTOC = "com.google.protobuf:protoc:$VERSION"
     }
 
-    object Quartz {
-        private const val VERSION = Versions.QUARTZ
-
-        const val ALL = "org.quartz-scheduler:quartz:$VERSION"
-    }
-
     object Ayza {
         private const val VERSION = Versions.AYZA
 
@@ -336,24 +232,8 @@ object Dependencies {
         const val POSTGRESQL = "org.testcontainers:testcontainers-postgresql:$VERSION"
     }
 
-    object Typesafe {
-        private const val VERSION = Versions.TYPESAFE
-        const val CONFIG = "com.typesafe:config:$VERSION"
-    }
-
-    object QRCodeKotlin {
-        private const val VERSION = Versions.QR_CODE_KOTLIN
-
-        const val ALL = "io.github.g0dkar:qrcode-kotlin:$VERSION"
-    }
-
     object KotlinLogging {
         private const val VERSION = Versions.KOTLIN_LOGGING
         const val ALL = "io.github.oshai:kotlin-logging:$VERSION"
-    }
-
-    object Swagger {
-        private const val VERSION = Versions.SWAGGER
-        const val SWAGGER_CODEGEN_GENERATORS = "io.swagger.codegen.v3:swagger-codegen-generators:$VERSION"
     }
 }

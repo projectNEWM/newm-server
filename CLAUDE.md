@@ -16,45 +16,38 @@ All agent documentation is centralized in the [`.agent/`](./.agent/) directory.
 
 ### System Documentation
 - [Architecture](./.agent/system/architecture.md) — System overview, modules, patterns
-- [Database Schema](./.agent/system/database-schema.md) — Entities, relationships
-- [API Endpoints](./.agent/system/api-endpoints.md) — REST API contracts
+- [Database Schema](./.agent/system/database-schema.md) — `newm-chain-db` tables and Flyway migrations
 
-### Workflows
-- [/build](./.agent/workflows/build.md) — Build all modules
-- [/test](./.agent/workflows/test.md) — Run tests
-- [/backend](./.agent/workflows/backend.md) — Backend Kotlin development
-- [/backend_dependencies](./.agent/workflows/backend_dependencies.md) — Dependency updates
-- [/database](./.agent/workflows/database.md) — Database operations
-- [/kotlin_migration](./.agent/workflows/kotlin_migration.md) — Java to Kotlin migration
-- [/update-doc](./.agent/workflows/update-doc.md) — Update documentation
+### Workflows (Slash Commands)
+- `/build` — Build all modules
+- `/test` — Run tests
+- `/backend` — Backend Kotlin development
+- `/backend_dependencies` — Check and update dependencies
+- `/database` — Database migrations and Exposed queries
+- `/kotlin_migration` — Java to Kotlin migration
+- `/update-doc` — Update documentation
 
-### Learning Resources
-- [Task History](./.agent/task/) — Past implementation plans
-- [SOPs](./.agent/SOPs/) — Standard operating procedures
+### Skills
+- `newm-chain-grpc` — Invoking and inspecting `newm-chain` gRPC endpoints with `grpcurl`
+- `cbor-encoding-decoding` — Encoding/decoding CBOR and `cbor-diag`
+- `git-commit-formatter` — Conventional Commits formatting
 
----
+### Quick Commands
 
-## Common Commands
-
-### Build
 ```bash
-./gradlew build                    # Build all modules
-./gradlew shadowJar                # Build fat JAR
-./gradlew :newm-server:build       # Build specific module
-```
+# Build
+./gradlew build
+./gradlew :newm-chain:shadowJar
 
-### Test
-```bash
-./gradlew test                     # Run all tests
-./gradlew :newm-server:test        # Test specific module
-./gradlew integTestGarage          # Integration tests (Garage)
-./gradlew integTestStudio          # Integration tests (Studio)
-```
+# Test
+./gradlew test
+./gradlew :newm-chain:test
+./gradlew :newm-chain-db:test
+./gradlew :newm-tx-builder:test
 
-### Lint
-```bash
-./gradlew ktlintCheck              # Check code style
-./gradlew ktlintFormat             # Auto-fix formatting
+# Lint
+./gradlew ktlintCheck
+./gradlew ktlintFormat
 ```
 
 ---
@@ -62,24 +55,26 @@ All agent documentation is centralized in the [`.agent/`](./.agent/) directory.
 ## Project Structure
 
 ```
-newm-server/
-├── .agent/                 # 📚 Agent documentation (READ THIS)
-├── newm-server/            # Kotlin REST API (Ktor)
-├── newm-chain/             # Cardano gRPC interface (Ogmios)
-├── newm-chain-db/          # Blockchain data persistence
-├── newm-tx-builder/        # Transaction building
-├── newm-shared/            # Shared utilities
-└── newm-chain-util/        # Chain utilities
+newm-chain/ (repository root)
+├── .agent/                 # Centralized AI documentation
+├── buildSrc/               # Gradle dependency & version definitions
+├── newm-chain/             # Cardano indexer/monitor daemons & gRPC server
+├── newm-chain-db/          # PostgreSQL/Exposed persistence & Flyway migrations
+├── newm-chain-grpc/        # Protobuf/gRPC schema and generated Kotlin stubs
+├── newm-chain-node-client/ # UTxORPC Cardano node client
+├── newm-chain-util/        # Cardano crypto, CBOR, and chain utilities
+├── newm-tx-builder/        # Cardano transaction builder
+├── ktor-grpc/              # Custom Ktor gRPC ApplicationEngine
+└── newm-objectpool/        # Suspendable object pool utilities
 ```
 
 ---
 
-## Creating Documentation
+## Keeping Documentation Updated
 
-When completing features or resolving issues:
-
-1. **Implementation plans** → Save to `.agent/task/{domain}/`
-2. **Resolved issues** → Create SOP in `.agent/SOPs/{category}/`
+When making significant changes:
+1. **System changes** → Update `.agent/system/`
+2. **Solved issues** → Add SOP to `.agent/SOPs/{category}/`
 3. **New workflows** → Add to `.agent/workflows/`
 
 Run `/update-doc` workflow for guidance.

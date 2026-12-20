@@ -4,13 +4,13 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.Application
+import io.newm.chain.daemon.initializeDaemons
 import io.newm.chain.database.initializeDatabase
 import io.newm.chain.di.installDependencyInjection
 import io.newm.chain.grpc.GrpcConfig
 import io.newm.chain.grpc.JwtAuthorizationServerInterceptor
 import io.newm.chain.logging.initializeSentry
-import io.newm.shared.application.printJvmCommandLine
-import io.newm.shared.daemon.initializeDaemons
+import io.newm.chain.logging.printJvmCommandLine
 import kotlin.system.exitProcess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

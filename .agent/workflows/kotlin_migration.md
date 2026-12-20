@@ -10,7 +10,7 @@ Guide for migrating Java code to Kotlin safely.
 
 ## Overview
 
-NEWM Server is written entirely in Kotlin. If Java files are introduced (e.g., from dependencies), use this workflow to migrate them.
+NEWM Chain is written entirely in Kotlin. If Java files are introduced, use this workflow to migrate them.
 
 ---
 
@@ -32,8 +32,8 @@ find . -name "*.java" -path "*/src/main/*"
 
 **Before (Java-style):**
 ```kotlin
-fun getUser(id: UUID): User? {
-    val user = userRepository.findById(id)
+fun getUser(id: Long): User? {
+    val user = usersRepository.get(id)
     if (user != null) {
         return user
     }
@@ -43,31 +43,10 @@ fun getUser(id: UUID): User? {
 
 **After (Kotlin-style):**
 ```kotlin
-fun getUser(id: UUID): User? = userRepository.findById(id)
+fun getUser(id: Long): User? = usersRepository.get(id)
 ```
 
-### 4. Run Tests
-
-// turbo
-```bash
-./gradlew test
-```
-
----
-
-## Common Conversions
-
-| Java | Kotlin |
-|------|--------|
-| `Optional<T>` | `T?` |
-| `Stream.map()` | `.map {}` |
-| `StringBuilder` | String templates |
-| Getters/Setters | Properties |
-| `static` | `companion object` |
-
----
-
-## Verify
+### 4. Verify
 
 // turbo
 ```bash
