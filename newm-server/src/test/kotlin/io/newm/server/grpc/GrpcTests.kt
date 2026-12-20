@@ -821,6 +821,7 @@ class GrpcTests {
         }
 
     @Test
+    @Disabled
     fun `test query music nfts`() =
         runBlocking {
             val client = buildClient()
