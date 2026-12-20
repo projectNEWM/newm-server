@@ -1,73 +1,79 @@
 package io.newm.txbuilder.ktx
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborByteString
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborObject
 import io.newm.chain.grpc.NativeScript
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborByteString
+import technology.westberg.kotlinx.cbor.model.CborDataItem
+import technology.westberg.kotlinx.cbor.model.CborInteger
 
 /**
  * Convert NativeScript into cbor so it can be included in a transaction.
  */
-fun NativeScript.toCborObject(): CborObject =
+fun NativeScript.toCborObject(): CborDataItem =
     when (this.nativeScriptWrapperCase) {
         NativeScript.NativeScriptWrapperCase.NATIVE_SCRIPT_PUB_KEY -> {
-            CborArray.create(
-                listOf(
+            CborArray(
+                mutableListOf(
                     NATIVE_SCRIPT_KEY_PUB_KEY_INDEX,
-                    CborByteString.create(this.nativeScriptPubKey.addrKeyHash.toByteArray()),
+                    CborByteString(this.nativeScriptPubKey.addrKeyHash.toByteArray()),
                 )
             )
         }
 
         NativeScript.NativeScriptWrapperCase.NATIVE_SCRIPT_ALL -> {
-            CborArray.create(
-                listOf(
+            CborArray(
+                mutableListOf(
                     NATIVE_SCRIPT_ALL_INDEX,
-                    CborArray.create(
-                        this.nativeScriptAll.allList.map { it.toCborObject() }
+                    CborArray(
+                        this.nativeScriptAll.allList
+                            .map { it.toCborObject() }
+                            .toMutableList()
                     ),
                 )
             )
         }
 
         NativeScript.NativeScriptWrapperCase.NATIVE_SCRIPT_ANY -> {
-            CborArray.create(
-                listOf(
+            CborArray(
+                mutableListOf(
                     NATIVE_SCRIPT_ANY_INDEX,
-                    CborArray.create(
-                        this.nativeScriptAny.anyList.map { it.toCborObject() }
+                    CborArray(
+                        this.nativeScriptAny.anyList
+                            .map { it.toCborObject() }
+                            .toMutableList()
                     ),
                 )
             )
         }
 
         NativeScript.NativeScriptWrapperCase.NATIVE_SCRIPT_N_OF_K -> {
-            CborArray.create(
-                listOf(
+            CborArray(
+                mutableListOf(
                     NATIVE_SCRIPT_N_OF_K_INDEX,
-                    CborInteger.create(this.nativeScriptNOfK.n),
-                    CborArray.create(
-                        this.nativeScriptNOfK.kList.map { it.toCborObject() }
+                    CborInteger(this.nativeScriptNOfK.n),
+                    CborArray(
+                        this.nativeScriptNOfK.kList
+                            .map { it.toCborObject() }
+                            .toMutableList()
                     ),
                 )
             )
         }
 
         NativeScript.NativeScriptWrapperCase.NATIVE_SCRIPT_INVALID_BEFORE -> {
-            CborArray.create(
-                listOf(
+            CborArray(
+                mutableListOf(
                     NATIVE_SCRIPT_INVALID_BEFORE_INDEX,
-                    CborInteger.create(this.nativeScriptInvalidBefore.absoluteSlot)
+                    CborInteger(this.nativeScriptInvalidBefore.absoluteSlot),
                 )
             )
         }
 
         NativeScript.NativeScriptWrapperCase.NATIVE_SCRIPT_INVALID_HEREAFTER -> {
-            CborArray.create(
-                listOf(
+            CborArray(
+                mutableListOf(
                     NATIVE_SCRIPT_INVALID_HEREAFTER_INDEX,
-                    CborInteger.create(this.nativeScriptInvalidHereafter.absoluteSlot)
+                    CborInteger(this.nativeScriptInvalidHereafter.absoluteSlot),
                 )
             )
         }
@@ -77,9 +83,9 @@ fun NativeScript.toCborObject(): CborObject =
         }
     }
 
-private val NATIVE_SCRIPT_KEY_PUB_KEY_INDEX by lazy { CborInteger.create(0) }
-private val NATIVE_SCRIPT_ALL_INDEX by lazy { CborInteger.create(1) }
-private val NATIVE_SCRIPT_ANY_INDEX by lazy { CborInteger.create(2) }
-private val NATIVE_SCRIPT_N_OF_K_INDEX by lazy { CborInteger.create(3) }
-private val NATIVE_SCRIPT_INVALID_BEFORE_INDEX by lazy { CborInteger.create(4) }
-private val NATIVE_SCRIPT_INVALID_HEREAFTER_INDEX by lazy { CborInteger.create(5) }
+private val NATIVE_SCRIPT_KEY_PUB_KEY_INDEX by lazy { CborInteger(0L) }
+private val NATIVE_SCRIPT_ALL_INDEX by lazy { CborInteger(1L) }
+private val NATIVE_SCRIPT_ANY_INDEX by lazy { CborInteger(2L) }
+private val NATIVE_SCRIPT_N_OF_K_INDEX by lazy { CborInteger(3L) }
+private val NATIVE_SCRIPT_INVALID_BEFORE_INDEX by lazy { CborInteger(4L) }
+private val NATIVE_SCRIPT_INVALID_HEREAFTER_INDEX by lazy { CborInteger(5L) }

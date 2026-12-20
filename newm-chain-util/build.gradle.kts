@@ -23,9 +23,10 @@ dependencies {
 
     implementation(Dependencies.LogBack.CLASSIC)
 
-    implementation(Dependencies.Newm.KOGMIOS)
-
-    implementation(Dependencies.Cbor.CBOR)
+    api(Dependencies.KotlinxCbor.CBOR)
+    api(Dependencies.KotlinxCbor.CBOR_DSL)
+    api(Dependencies.KotlinxCbor.CBOR_CARDANO)
+    api(Dependencies.KotlinxCbor.CBOR_CARDANO_DSL)
     implementation(Dependencies.ApacheCommonsCodec.ALL)
     implementation(Dependencies.BouncyCastle.BCPROV)
 

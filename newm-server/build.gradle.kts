@@ -35,7 +35,7 @@ dependencies {
     implementation(project(":newm-chain-util"))
     implementation(project(":newm-tx-builder"))
     implementation(project(":ardrive-turbo-kotlin"))
-    implementation(Dependencies.Newm.KOGMIOS)
+    implementation(Dependencies.KotlinxCbor.CBOR)
 
     compileOnly(Dependencies.Kotlin.REFLECTION)
     implementation(Dependencies.Kotlin.STDLIB_JDK8)

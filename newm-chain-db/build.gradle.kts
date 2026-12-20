@@ -33,8 +33,6 @@ dependencies {
 
     implementation(project(":newm-chain-util"))
 
-    implementation(Dependencies.Newm.KOGMIOS)
-
     implementation(Dependencies.Exposed.CORE)
     implementation(Dependencies.Exposed.DAO)
     implementation(Dependencies.Exposed.JDBC)
@@ -45,7 +43,8 @@ dependencies {
     implementation(Dependencies.FlywayDB.CORE)
     implementation(Dependencies.Caffeine.ALL)
 
-    implementation(Dependencies.Cbor.CBOR)
+    implementation(Dependencies.KotlinxCbor.CBOR)
+    implementation(Dependencies.KotlinxCbor.CBOR_CARDANO)
     implementation(Dependencies.ApacheCommonsCodec.ALL)
     implementation(Dependencies.BouncyCastle.BCPROV)
 

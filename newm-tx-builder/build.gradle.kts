@@ -17,7 +17,6 @@ ktlint {
 dependencies {
     compileOnly(Dependencies.Kotlin.REFLECTION)
     implementation(Dependencies.Kotlin.STDLIB_JDK8)
-    implementation(Dependencies.Newm.KOGMIOS)
     implementation(project(":newm-chain-grpc"))
     implementation(project(":newm-chain-util"))
 
@@ -28,7 +27,10 @@ dependencies {
 
     implementation(Dependencies.LogBack.CLASSIC)
 
-    implementation(Dependencies.Cbor.CBOR)
+    api(Dependencies.KotlinxCbor.CBOR)
+    api(Dependencies.KotlinxCbor.CBOR_DSL)
+    api(Dependencies.KotlinxCbor.CBOR_CARDANO)
+    api(Dependencies.KotlinxCbor.CBOR_CARDANO_DSL)
     implementation(Dependencies.BouncyCastle.BCPROV)
     implementation(Dependencies.I2PCrypto.EDDSA)
 

@@ -1,40 +1,37 @@
 package io.newm.txbuilder.ktx
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborByteString
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
-import com.google.iot.cbor.CborObject
-import com.google.iot.cbor.CborTag
 import io.newm.chain.grpc.NativeAsset
 import io.newm.chain.grpc.OutputUtxo
 import io.newm.chain.grpc.Utxo
 import io.newm.chain.util.Bech32
 import io.newm.chain.util.hexToByteArray
-import io.newm.kogmios.protocols.model.CardanoEra
+import io.newm.chain.util.model.CardanoNetworkEra
 import io.newm.txbuilder.TransactionBuilder
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborByteString
+import technology.westberg.kotlinx.cbor.model.CborDataItem
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
 import java.math.BigInteger
 
 /**
  * Convert input utxos into cbor so it can be included in a transaction.
  */
-fun Set<Utxo>.toCborObject(cardanoEra: CardanoEra): CborObject? {
+fun Set<Utxo>.toCborObject(cardanoEra: CardanoNetworkEra): CborDataItem? {
     if (isEmpty()) {
         return null
     }
-    return CborArray.create(
+    return CborArray(
         map { sourceUtxo ->
-            CborArray.create(
-                listOf(
-                    CborByteString.create(sourceUtxo.hash.hexToByteArray()),
-                    CborInteger.create(sourceUtxo.ix),
+            CborArray(
+                mutableListOf(
+                    CborByteString(sourceUtxo.hash.hexToByteArray()),
+                    CborInteger(sourceUtxo.ix),
                 )
             )
-        },
-        when (cardanoEra) {
-            CardanoEra.CONWAY -> 258
-            else -> CborTag.UNTAGGED
-        }
+        }.toMutableList(),
+        cardanoEra.toSetTag(),
     )
 }
 
@@ -56,15 +53,16 @@ fun OutputUtxo.withMinUtxo(utxoCostPerByte: Long): OutputUtxo {
     // and the entry in the UTxO map data structure (20 words * 8 bytes). CIP-0055
     val overheadConstant = 160L
     val cborSerializedLength =
-        this
-            .toBuilder()
-            .setLovelace(
-                // dummy value of 5 ada to get the byte length correct
-                "5000000"
-            ).build()
-            .toCborObject()
-            .toCborByteArray()
-            .size
+        Cbor
+            .encodeToByteArray(
+                this
+                    .toBuilder()
+                    .setLovelace(
+                        // dummy value of 5 ada to get the byte length correct
+                        "5000000"
+                    ).build()
+                    .toCborObject()
+            ).size
     val minUtxoLovelace = (overheadConstant + cborSerializedLength) * utxoCostPerByte
 
     val userDefinedLovelace = this.lovelace.takeUnless { it.isNullOrBlank() }?.toLong() ?: 0L
@@ -78,54 +76,45 @@ fun OutputUtxo.withMinUtxo(utxoCostPerByte: Long): OutputUtxo {
 /**
  * Convert an OutputUtxo to cbor for including in a transaction.
  */
-fun OutputUtxo.toCborObject(): CborObject =
-    CborMap.create(
-        mapOf(
-            TransactionBuilder.UTXO_OUTPUT_KEY_ADDRESS to CborByteString.create(Bech32.decode(address).bytes),
-            TransactionBuilder.UTXO_OUTPUT_KEY_AMOUNT to
-                if (nativeAssetsList?.isNotEmpty() == true) {
-                    CborArray.create(
-                        listOf(
-                            CborInteger.create(lovelace.toBigInteger()),
-                            nativeAssetsList.toNativeAssetCborMap(),
-                        )
-                    )
-                } else {
-                    CborInteger.create(lovelace.toBigInteger())
-                },
-            TransactionBuilder.UTXO_OUTPUT_KEY_DATUM to
-                if (datumHash.isNotBlank()) {
-                    CborArray.create(
-                        listOf(
-                            TransactionBuilder.DATUM_KEY_HASH,
-                            CborByteString.create(datumHash.hexToByteArray()),
-                        )
-                    )
-                } else if (datum.isNotBlank()) {
-                    val datumBytes = datum.hexToByteArray()
-                    CborArray.create(
-                        listOf(
-                            TransactionBuilder.DATUM_KEY_INLINE,
-                            CborByteString.create(
-                                datumBytes,
-                                0,
-                                datumBytes.size,
-                                TransactionBuilder.INLINE_DATUM_TAG
-                            ),
-                        )
-                    )
-                } else {
-                    null
-                },
-            TransactionBuilder.UTXO_OUTPUT_KEY_SCRIPTREF to
-                if (scriptRef.isNotBlank()) {
-                    val scriptBytes = scriptRef.hexToByteArray()
-                    CborByteString.create(scriptBytes, 0, scriptBytes.size, TransactionBuilder.SCRIPT_REF_TAG)
-                } else {
-                    null
-                }
-        ).filterValues { it != null }
-    )
+fun OutputUtxo.toCborObject(): CborDataItem {
+    val entries = LinkedHashMap<CborDataItem, CborDataItem>()
+    entries[TransactionBuilder.UTXO_OUTPUT_KEY_ADDRESS] = CborByteString(Bech32.decode(address).bytes)
+    entries[TransactionBuilder.UTXO_OUTPUT_KEY_AMOUNT] =
+        if (nativeAssetsList?.isNotEmpty() == true) {
+            CborArray(
+                mutableListOf(
+                    CborInteger(lovelace.toBigInteger()),
+                    nativeAssetsList.toNativeAssetCborMap()!!,
+                )
+            )
+        } else {
+            CborInteger(lovelace.toBigInteger())
+        }
+    if (datumHash.isNotBlank()) {
+        entries[TransactionBuilder.UTXO_OUTPUT_KEY_DATUM] =
+            CborArray(
+                mutableListOf(
+                    TransactionBuilder.DATUM_KEY_HASH,
+                    CborByteString(datumHash.hexToByteArray()),
+                )
+            )
+    } else if (datum.isNotBlank()) {
+        val datumBytes = datum.hexToByteArray()
+        entries[TransactionBuilder.UTXO_OUTPUT_KEY_DATUM] =
+            CborArray(
+                mutableListOf(
+                    TransactionBuilder.DATUM_KEY_INLINE,
+                    CborByteString(datumBytes, TransactionBuilder.INLINE_DATUM_TAG),
+                )
+            )
+    }
+    if (scriptRef.isNotBlank()) {
+        val scriptBytes = scriptRef.hexToByteArray()
+        entries[TransactionBuilder.UTXO_OUTPUT_KEY_SCRIPTREF] =
+            CborByteString(scriptBytes, TransactionBuilder.SCRIPT_REF_TAG)
+    }
+    return CborMap(entries)
+}
 
 fun List<Utxo>.sortByHashAndIx() =
     sortedWith { o1, o2 ->

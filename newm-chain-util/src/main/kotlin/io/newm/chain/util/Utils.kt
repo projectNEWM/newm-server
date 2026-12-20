@@ -1,6 +1,5 @@
 package io.newm.chain.util
 
-import com.google.iot.cbor.CborMap
 import io.newm.chain.util.Constants.BYRON_TO_SHELLEY_EPOCHS_GUILD
 import io.newm.chain.util.Constants.BYRON_TO_SHELLEY_EPOCHS_MAINNET
 import io.newm.chain.util.Constants.BYRON_TO_SHELLEY_EPOCHS_PREPROD
@@ -10,6 +9,8 @@ import io.newm.chain.util.Constants.NETWORK_MAGIC_MAINNET
 import io.newm.chain.util.Constants.NETWORK_MAGIC_PREPROD
 import io.newm.chain.util.Constants.NETWORK_MAGIC_PREVIEW
 import io.newm.chain.util.config.Config
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.model.CborMap
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDateTime
@@ -84,7 +85,7 @@ val shelleyGenesis by lazy {
 }
 
 private val genesisStartTimeSec by lazy {
-    shelleyGenesis.startTime.epochSeconds
+    shelleyGenesis.startTimeEpochSeconds
 }
 
 val byronToShelleyEpochs by lazy {
@@ -106,7 +107,7 @@ fun getEpochForSlot(slot: Long): Long {
     val byronSlots = byronEpochLength * shelleyTransitionEpoch
     val shelleySlots = slot - byronSlots
     val byronSecs = (byronGenesis.blockVersionData.slotDuration * byronSlots) / 1000L
-    val shelleySecs = shelleySlots * (shelleyGenesis.slotLength.milliseconds.toLong() / 1000L)
+    val shelleySecs = shelleySlots * (shelleyGenesis.slotLengthMilliseconds / 1000L)
     val timeAtSlot = networkStartTime + byronSecs + shelleySecs
     return (timeAtSlot - networkStartTime) / shelleyGenesis.epochLength
 }
@@ -118,7 +119,7 @@ fun getSlotAtInstant(now: Instant): Long {
     val byronSlots = (genesisStartTimeSec - byronGenesis.startTime) / 20L
     val transSlots = (byronToShelleyEpochs * shelleyGenesis.epochLength) / 20L
     val currentTimeSec = now.epochSecond
-    return byronSlots + transSlots + ((currentTimeSec - transTimeEnd) / (shelleyGenesis.slotLength.milliseconds.toLong() / 1000L))
+    return byronSlots + transSlots + ((currentTimeSec - transTimeEnd) / (shelleyGenesis.slotLengthMilliseconds / 1000L))
 }
 
 fun getLastSlotOfYear(): Long {
@@ -132,7 +133,7 @@ fun getLastSlotOfYear(): Long {
             .withMinute(59)
             .withSecond(59)
             .toEpochSecond(ZoneOffset.UTC)
-    return transSlots + ((lastSecondOfYear - transTimeEnd) / (shelleyGenesis.slotLength.milliseconds.toLong() / 1000L))
+    return transSlots + ((lastSecondOfYear - transTimeEnd) / (shelleyGenesis.slotLengthMilliseconds / 1000L))
 }
 
 fun getFirstSlotOfEpoch(absoluteSlot: Long): Long {
@@ -179,12 +180,12 @@ fun getInstantAtSlot(absoluteSlot: Long): Instant = Instant.ofEpochSecond(getEpo
 fun getEpochSecondAtSlot(absoluteSlot: Long): Long {
     val transTimeEnd = genesisStartTimeSec + byronToShelleyEpochs * shelleyGenesis.epochLength
     val transSlots = byronToShelleyEpochs * shelleyGenesis.epochLength / 20
-    val epochSecond = transTimeEnd + ((absoluteSlot - transSlots) * (shelleyGenesis.slotLength.milliseconds.toLong() / 1000L))
+    val epochSecond = transTimeEnd + ((absoluteSlot - transSlots) * (shelleyGenesis.slotLengthMilliseconds / 1000L))
     return epochSecond
 }
 
 fun calculateTransactionId(txBody: CborMap): String {
-    val txBodyCborBytes = txBody.toCborByteArray()
+    val txBodyCborBytes = Cbor.encodeToByteArray(txBody)
     return calculateTransactionId(txBodyCborBytes)
 }
 

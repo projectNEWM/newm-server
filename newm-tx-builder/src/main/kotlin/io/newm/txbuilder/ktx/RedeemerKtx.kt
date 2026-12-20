@@ -1,49 +1,49 @@
 package io.newm.txbuilder.ktx
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborObject
 import io.newm.chain.grpc.Redeemer
 import io.newm.chain.grpc.RedeemerTag
-import io.newm.kogmios.protocols.model.Validator
+import io.newm.chain.util.model.TxEvalRedeemer
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborDataItem
+import technology.westberg.kotlinx.cbor.model.CborInteger
 
 /**
- * Convert a redeemer object into conway cbor so it can be included in a transaction.
+ * Convert a redeemer object into conway/dijkstra map entry cbor so it can be included in a transaction.
  */
 fun Redeemer.toConwayCborObject(
     dummyExUnitsMemory: Long,
     dummyExUnitsSteps: Long
-): Pair<CborObject, CborObject> {
+): Pair<CborDataItem, CborDataItem> {
     val key =
-        CborArray.create(
-            listOf(
+        CborArray(
+            mutableListOf(
                 // redeemer tag
-                CborInteger.create(tag.number),
+                CborInteger(tag.number),
                 // redeemer index
-                CborInteger.create(index),
+                CborInteger(index),
             )
         )
     val value =
-        CborArray.create(
-            listOf(
+        CborArray(
+            mutableListOf(
                 // plutus_data
                 data.toCborObject(),
                 // ex_units
                 if (hasExUnits()) {
-                    CborArray.create(
-                        listOf(
-                            CborInteger.create(exUnits.mem),
-                            CborInteger.create(exUnits.steps),
+                    CborArray(
+                        mutableListOf(
+                            CborInteger(exUnits.mem),
+                            CborInteger(exUnits.steps),
                         )
                     )
                 } else {
-                    // Dummy exUnits since we haven't calculated them with newmChainClient.evaluateTx() yet.
+                    // Dummy exUnits since we haven't calculated them with evaluateTx() yet.
                     // We need to provide something so it uses some bytes as a placeholder and the fee
                     // calculations based on byte size can be correct.
-                    CborArray.create(
-                        listOf(
-                            CborInteger.create(dummyExUnitsMemory),
-                            CborInteger.create(dummyExUnitsSteps),
+                    CborArray(
+                        mutableListOf(
+                            CborInteger(dummyExUnitsMemory),
+                            CborInteger(dummyExUnitsSteps),
                         )
                     )
                 }
@@ -53,36 +53,36 @@ fun Redeemer.toConwayCborObject(
 }
 
 /**
- * Convert a redeemer object into cbor so it can be included in a transaction.
+ * Convert a redeemer object into legacy array cbor so it can be included in a transaction.
  */
 fun Redeemer.toCborObject(
     dummyExUnitsMemory: Long,
     dummyExUnitsSteps: Long
-): CborObject =
-    CborArray.create(
-        listOf(
+): CborDataItem =
+    CborArray(
+        mutableListOf(
             // redeemer tag
-            CborInteger.create(tag.number),
+            CborInteger(tag.number),
             // redeemer index
-            CborInteger.create(index),
+            CborInteger(index),
             // plutus_data
             data.toCborObject(),
             // ex_units
             if (hasExUnits()) {
-                CborArray.create(
-                    listOf(
-                        CborInteger.create(exUnits.mem),
-                        CborInteger.create(exUnits.steps),
+                CborArray(
+                    mutableListOf(
+                        CborInteger(exUnits.mem),
+                        CborInteger(exUnits.steps),
                     )
                 )
             } else {
-                // Dummy exUnits since we haven't calculated them with newmChainClient.evaluateTx() yet.
+                // Dummy exUnits since we haven't calculated them with evaluateTx() yet.
                 // We need to provide something so it uses some bytes as a placeholder and the fee
                 // calculations based on byte size can be correct.
-                CborArray.create(
-                    listOf(
-                        CborInteger.create(dummyExUnitsMemory),
-                        CborInteger.create(dummyExUnitsSteps),
+                CborArray(
+                    mutableListOf(
+                        CborInteger(dummyExUnitsMemory),
+                        CborInteger(dummyExUnitsSteps),
                     )
                 )
             }
@@ -90,22 +90,16 @@ fun Redeemer.toCborObject(
     )
 
 /**
- * Convert the redeemer keys coming from Kogmios such as "spend:1" into a Tag and index value.
+ * Convert evaluated redeemer tag & index into gRPC RedeemerTag and index value.
  */
-fun Validator.toRedeemerTagAndIndex(): Pair<RedeemerTag, Long> =
+fun TxEvalRedeemer.toRedeemerTagAndIndex(): Pair<RedeemerTag, Long> =
     Pair(
-        when (this.purpose) {
+        when (this.tag.lowercase()) {
             "spend" -> RedeemerTag.SPEND
-
             "mint" -> RedeemerTag.MINT
-
-            "certificate" -> RedeemerTag.CERT
-
-            "withdrawal" -> RedeemerTag.REWARD
-
-            else -> throw IllegalArgumentException(
-                "Unknown redeemer tag"
-            )
+            "certificate", "publish", "cert" -> RedeemerTag.CERT
+            "withdrawal", "withdraw", "reward" -> RedeemerTag.REWARD
+            else -> throw IllegalArgumentException("Unknown redeemer tag: ${this.tag}")
         },
-        this.index.toLong()
+        this.index,
     )

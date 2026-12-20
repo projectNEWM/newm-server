@@ -15,33 +15,21 @@ import io.newm.chain.grpc.Utxo
 import io.newm.chain.grpc.exUnits
 import io.newm.chain.grpc.redeemer
 import io.newm.chain.logging.captureToSentry
+import io.newm.chain.util.client.ChainSyncClient
+import io.newm.chain.util.client.LedgerQueryClient
+import io.newm.chain.util.model.ChainPoint
+import io.newm.chain.util.model.ChainSyncEvent
+import io.newm.chain.util.model.DecodedBlock
 import io.newm.chain.util.toCreatedUtxoMap
 import io.newm.chain.util.toSpentUtxoMap
-import io.newm.kogmios.ChainSyncClient
-import io.newm.kogmios.Client
-import io.newm.kogmios.StateQueryClient
-import io.newm.kogmios.createChainSyncClient
-import io.newm.kogmios.createStateQueryClient
-import io.newm.kogmios.protocols.model.BlockPraos
-import io.newm.kogmios.protocols.model.GenesisEra
-import io.newm.kogmios.protocols.model.OriginString
-import io.newm.kogmios.protocols.model.PointDetail
-import io.newm.kogmios.protocols.model.PointDetailOrOrigin
-import io.newm.kogmios.protocols.model.result.RollBackward
-import io.newm.kogmios.protocols.model.result.RollForward
-import io.newm.kogmios.protocols.model.result.ShelleyGenesisConfigResult
 import io.newm.shared.daemon.Daemon
-import io.newm.shared.daemon.Daemon.Companion.RETRY_DELAY_MILLIS
 import io.newm.shared.koin.inject
-import io.newm.shared.ktx.getConfigBoolean
-import io.newm.shared.ktx.getConfigInt
-import io.newm.shared.ktx.getConfigString
 import io.newm.txbuilder.ktx.cborHexToPlutusData
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.time.Instant
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -62,12 +50,11 @@ class MonitorAddressDaemon(
     private val environment: ApplicationEnvironment,
     private val chainRepository: ChainRepository,
     private val ledgerRepository: LedgerRepository,
+    private val chainSyncClient: ChainSyncClient,
+    private val ledgerQueryClient: LedgerQueryClient,
     private val monitorAddress: String,
 ) : Daemon {
     override val log = KotlinLogging.logger("Monitor(${monitorAddress.take(15)}...)")
-    private val server by lazy { environment.getConfigString("ogmios.server") }
-    private val port by lazy { environment.getConfigInt("ogmios.port") }
-    private val secure by lazy { environment.getConfigBoolean("ogmios.secure") }
     private val maxCatchupBlockBufferSize by lazy {
         environment.config
             .propertyOrNull("newmchain.maxCatchupBlockBufferSize")
@@ -78,13 +65,13 @@ class MonitorAddressDaemon(
     }
     private val blockDaemon by inject<BlockDaemon>()
     private val rollForwardFlow =
-        MutableSharedFlow<RollForward>(
+        MutableSharedFlow<ChainSyncEvent.RollForward>(
             replay = 0,
             extraBufferCapacity = 0,
             onBufferOverflow = BufferOverflow.SUSPEND
         )
     private var blockBufferSize = 1
-    private val blockBuffer: MutableList<BlockPraos> = mutableListOf()
+    private val blockBuffer: MutableList<DecodedBlock> = mutableListOf()
 
     private var tipBlockHeight = 0L
 
@@ -118,51 +105,41 @@ class MonitorAddressDaemon(
         }
         launch {
             // Fetch network genesis information
+            var genesisBackoffMs = INITIAL_BACKOFF_MILLIS
             while (true) {
                 try {
-                    createStateQueryClient(
-                        websocketHost = server,
-                        websocketPort = port,
-                        secure = secure,
-                        ogmiosCompact = true,
-                    ).use { stateQueryClient ->
-                        connect(stateQueryClient)
-                        fetchNetworkInfo(stateQueryClient)
-                    }
+                    fetchNetworkInfo()
                     break
                 } catch (e: Throwable) {
-                    log.warn(e) { "Error connecting Kogmios!" }
-                    log.info { "Wait 10 seconds to retry..." }
-                    delay(RETRY_DELAY_MILLIS)
+                    log.warn(e) { "Error querying genesis config from cardano-node gRPC!" }
+                    log.info { "Wait ${genesisBackoffMs / 1000L} seconds to retry..." }
+                    delay(genesisBackoffMs)
+                    genesisBackoffMs = min(genesisBackoffMs * 2L, MAX_BACKOFF_MILLIS)
                 }
             }
 
+            var syncBackoffMs = INITIAL_BACKOFF_MILLIS
             while (!isTipReached) {
                 try {
-                    createChainSyncClient(
-                        websocketHost = server,
-                        websocketPort = port,
-                        secure = secure,
-                        ogmiosCompact = false,
-                    ).use { localChainSyncClient ->
-                        connect(localChainSyncClient)
-                        syncBlockchain(localChainSyncClient)
+                    syncBlockchain {
+                        syncBackoffMs = INITIAL_BACKOFF_MILLIS
                     }
                 } catch (e: Throwable) {
                     log.warn(e) { "Error syncing blockchain!" }
                     if (e !is TimeoutCancellationException) {
                         e.captureToSentry()
                     }
-                    log.info { "Wait 10 seconds to retry..." }
+                    log.info { "Wait ${syncBackoffMs / 1000L} seconds to retry..." }
                     try {
                         // clear out everything so far since we're going to retry...
                         blockBuffer.clear()
                     } catch (_: Throwable) {
                     }
                     try {
-                        delay(RETRY_DELAY_MILLIS)
+                        delay(syncBackoffMs)
                     } catch (_: Throwable) {
                     }
+                    syncBackoffMs = min(syncBackoffMs * 2L, MAX_BACKOFF_MILLIS)
                 }
             }
             // tip reached. mark it in the database
@@ -176,13 +153,13 @@ class MonitorAddressDaemon(
         launch {
             // Collect from blockDaemon
             blockDaemon.committedRollForwardFlow.collect { rollForward ->
-                blockDaemonHeight = (rollForward.block as BlockPraos).height
+                blockDaemonHeight = rollForward.block.height
                 if (!isTipReached) {
                     return@collect
                 }
                 tipBlockHeight = max(blockDaemonHeight, rollForward.tip.height)
                 val isTip = blockDaemonHeight == tipBlockHeight
-                processBlock(rollForward.block as BlockPraos, isTip)
+                processBlock(rollForward.block, isTip)
             }
         }
         if (isTipReached) {
@@ -191,17 +168,17 @@ class MonitorAddressDaemon(
         launch {
             // Collect from local sync until we reach the tip
             rollForwardFlow.takeWhile { !isTipReached }.collect { rollForward ->
-                val blockHeight = (rollForward.block as BlockPraos).height
+                val blockHeight = rollForward.block.height
                 tipBlockHeight = max(blockHeight, rollForward.tip.height)
                 val isTip = blockHeight == tipBlockHeight
                 isTipReached = isTip || blockHeight >= blockDaemonHeight
-                processBlock(rollForward.block as BlockPraos, isTip)
+                processBlock(rollForward.block, isTip)
             }
         }
     }
 
     private suspend fun processBlock(
-        block: BlockPraos,
+        block: DecodedBlock,
         isTip: Boolean
     ) {
         blockBuffer.add(block)
@@ -218,7 +195,7 @@ class MonitorAddressDaemon(
     private var lastLoggedCommit = Instant.EPOCH
 
     private suspend fun commitBlocks(
-        blocksToCommit: List<BlockPraos>,
+        blocksToCommit: List<DecodedBlock>,
         isTip: Boolean
     ) {
 //        if (!isTip) {
@@ -257,7 +234,7 @@ class MonitorAddressDaemon(
                                     address = monitorAddress,
                                     height = latestBlock.height,
                                     slot = latestBlock.slot,
-                                    hash = latestBlock.id,
+                                    hash = latestBlock.hash,
                                 )
                             )
                         }
@@ -306,7 +283,7 @@ class MonitorAddressDaemon(
         }
     }
 
-    private fun commitMonitorAddressTransactions(block: BlockPraos) {
+    private fun commitMonitorAddressTransactions(block: DecodedBlock) {
         val spentUtxoMap = block.toSpentUtxoMap()
         val createdUtxoMap = block.toCreatedUtxoMap()
         val transactionIds = spentUtxoMap.keys + createdUtxoMap.keys
@@ -388,7 +365,7 @@ class MonitorAddressDaemon(
                         .setTimestamp(getEpochSecondAtSlot(block.slot))
                         .apply {
                             val transaction = block.transactions.first { it.id == transactionId }
-                            transaction.datums?.let { datums ->
+                            transaction.witnessDatums.takeIf { it.isNotEmpty() }?.let { datums ->
                                 putAllDatums(
                                     datums.entries.associate { entry ->
                                         Pair(
@@ -398,34 +375,33 @@ class MonitorAddressDaemon(
                                     }
                                 )
                             }
-                            transaction.redeemers?.let { redeemers ->
+                            transaction.redeemers.takeIf { it.isNotEmpty() }?.let { redeemers ->
                                 putAllRedeemers(
                                     redeemers.associate { redeemer ->
-                                        val key =
-                                            "${redeemer.validator.purpose.lowercase()}:${redeemer.validator.index}"
-                                        val plutusData = redeemer.redeemer.cborHexToPlutusData()
+                                        val key = "${redeemer.tag.lowercase()}:${redeemer.index}"
+                                        val plutusData = redeemer.dataCborHex.cborHexToPlutusData()
                                         key to
                                             redeemer {
                                                 tag =
-                                                    when (redeemer.validator.purpose) {
+                                                    when (redeemer.tag.lowercase()) {
                                                         "spend" -> RedeemerTag.SPEND
 
                                                         "mint" -> RedeemerTag.MINT
 
-                                                        "certificate" -> RedeemerTag.CERT
+                                                        "cert", "certificate" -> RedeemerTag.CERT
 
-                                                        "withdrawal" -> RedeemerTag.REWARD
+                                                        "reward", "withdrawal" -> RedeemerTag.REWARD
 
                                                         else -> throw IllegalArgumentException(
-                                                            "Unknown redeemer tag"
+                                                            "Unknown redeemer tag: ${redeemer.tag}"
                                                         )
                                                     }
-                                                index = redeemer.validator.index.toLong()
+                                                index = redeemer.index
                                                 data = plutusData
                                                 exUnits =
                                                     exUnits {
-                                                        mem = redeemer.executionUnits.memory.toLong()
-                                                        steps = redeemer.executionUnits.cpu.toLong()
+                                                        mem = redeemer.memory
+                                                        steps = redeemer.steps
                                                     }
                                             }
                                     }
@@ -456,93 +432,77 @@ class MonitorAddressDaemon(
         }
     }
 
-    private suspend fun fetchNetworkInfo(client: StateQueryClient) {
-        val genesis = client.genesisConfig(GenesisEra.SHELLEY).result as ShelleyGenesisConfigResult
-        Config.genesis = genesis
+    private suspend fun fetchNetworkInfo() {
+        Config.genesis = ledgerQueryClient.readGenesis()
     }
 
-    private suspend fun connect(client: Client) {
-        val connectResult = client.connect()
-        if (!connectResult) {
-            throw IOException("client.connect() was false!")
-        }
-        if (!client.isConnected) {
-            throw IOException("client.isConnected was false!")
-        }
-    }
-
-    private suspend fun syncBlockchain(client: ChainSyncClient) {
-        findBlockchainIntersect(client)
-        requestBlocks(client)
-    }
-
-    private suspend fun findBlockchainIntersect(client: ChainSyncClient) {
-        val intersectPoints: MutableList<PointDetailOrOrigin> =
-            chainRepository.getFindIntersectPairsAddressChain(monitorAddress).toMutableList()
-        val startSlot =
-            environment.config
-                .property("ogmios.startSlot")
-                .getString()
-                .toLong()
-        if (startSlot > -1) {
-            intersectPoints.add(
-                PointDetail(
-                    slot = startSlot,
-                    id = environment.config.property("ogmios.startHash").getString()
-                )
-            )
-        } else {
-            intersectPoints.add(
-                OriginString()
-            )
-        }
-        client.findIntersect(intersectPoints)
-    }
-
-    private suspend fun requestBlocks(client: ChainSyncClient) {
+    private suspend fun syncBlockchain(onEventReceived: () -> Unit) {
+        val intersectPoints = buildIntersectPoints()
         var lastLogged = Instant.EPOCH
-        var isTip: Boolean
-        do {
-            val response =
-                client.nextBlock(
-                    timeoutMs = Client.DEFAULT_REQUEST_TIMEOUT_MS
-                )
-            when (response.result) {
-                is RollBackward -> {
-                    log.info { "RollBackward: ${(response.result as RollBackward).point}" }
+        chainSyncClient.followTip(intersectPoints).takeWhile { !isTipReached }.collect { event ->
+            onEventReceived()
+            when (event) {
+                is ChainSyncEvent.RollBackward -> {
+                    log.info { "RollBackward: ${event.point}" }
                 }
 
-                is RollForward -> {
-                    (response.result as RollForward).let { rollForward ->
-                        (rollForward.block as? BlockPraos)?.let { block ->
-                            rollForwardFlow.emit(rollForward)
-                            val blockHeight = block.height
-                            tipBlockHeight = max(blockHeight, rollForward.tip.height)
-                            isTip = blockHeight == tipBlockHeight
-                            val now = Instant.now()
-                            val tenSecondsAgo = now.minusSeconds(10L)
-                            if (isTip || tenSecondsAgo.isAfter(lastLogged)) {
-                                val percent =
-                                    floor(blockHeight.toDouble() / tipBlockHeight.toDouble() * 10000.0) / 100.0
-                                log.info {
-                                    "RollForward: block $blockHeight of $tipBlockHeight: %.2f%% sync'd".format(
-                                        percent
-                                    )
-                                }
-                                lastLogged = now
+                is ChainSyncEvent.Reset -> {
+                    log.info { "Reset: ${event.point}" }
+                }
+
+                is ChainSyncEvent.RollForward -> {
+                    val block = event.block
+                    rollForwardFlow.emit(event)
+                    val blockHeight = block.height
+                    tipBlockHeight = max(blockHeight, event.tip.height)
+                    val isTip = blockHeight == tipBlockHeight
+                    val now = Instant.now()
+                    val tenSecondsAgo = now.minusSeconds(10L)
+                    if (isTip || tenSecondsAgo.isAfter(lastLogged)) {
+                        val percent =
+                            if (tipBlockHeight > 0L) {
+                                floor(blockHeight.toDouble() / tipBlockHeight.toDouble() * 10000.0) / 100.0
+                            } else {
+                                100.0
                             }
-                        } ?: run {
-                            log.warn { "RollForward: block is not BlockPraos: ${rollForward.block.javaClass.simpleName}" }
+                        log.info {
+                            "RollForward: block $blockHeight of $tipBlockHeight: %.2f%% sync'd".format(
+                                percent
+                            )
                         }
+                        lastLogged = now
                     }
                 }
             }
-        } while (!isTipReached)
+        }
+    }
+
+    private fun buildIntersectPoints(): List<ChainPoint> {
+        val intersectPoints =
+            chainRepository.getFindIntersectPairsAddressChain(monitorAddress).toMutableList()
+        val startSlot =
+            environment.config
+                .property("cardanoNode.grpc.startSlot")
+                .getString()
+                .toLong()
+        if (startSlot > -1L) {
+            intersectPoints.add(
+                ChainPoint(
+                    slot = startSlot,
+                    hash = environment.config.property("cardanoNode.grpc.startHash").getString()
+                )
+            )
+        } else {
+            intersectPoints.add(ChainPoint.ORIGIN)
+        }
+        return intersectPoints
     }
 
     companion object {
         private const val COMMIT_BLOCKS_WARN_LEVEL_MILLIS = 1_000L
         private const val COMMIT_BLOCKS_ERROR_LEVEL_MILLIS = 5_000L
         private const val DEFAULT_MAX_CATCHUP_BLOCK_BUFFER_SIZE = 100
+        private const val INITIAL_BACKOFF_MILLIS = 1_000L
+        private const val MAX_BACKOFF_MILLIS = 30_000L
     }
 }

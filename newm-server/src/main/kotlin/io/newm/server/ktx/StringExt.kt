@@ -1,10 +1,5 @@
 package io.newm.server.ktx
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborByteString
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
-import com.google.iot.cbor.CborObject
 import io.ktor.client.HttpClient
 import io.ktor.client.request.head
 import io.newm.chain.grpc.Utxo
@@ -25,6 +20,12 @@ import io.newm.shared.ktx.isValidUrl
 import io.newm.shared.ktx.toHexString
 import io.newm.shared.test.TestUtils
 import io.newm.txbuilder.ktx.toNativeAssetMap
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborByteString
+import technology.westberg.kotlinx.cbor.model.CborDataItem
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
 
 fun String.checkLength(
     name: String,
@@ -191,11 +192,11 @@ fun List<String>?.cborHexToUtxos(): List<Utxo> = this?.map { it.cborHexToUtxo() 
  */
 fun String.cborHexToUtxo(): Utxo {
     try {
-        CborObject.createFromCborByteArray(hexToByteArray()).let { cborObject ->
+        Cbor.decodeFull(hexToByteArray()).let { cborObject ->
             return when (cborObject) {
                 is CborArray -> {
-                    val hashIxArray = cborObject.elementAt(0) as CborArray
-                    val value = cborObject.elementAt(1)
+                    val hashIxArray = cborObject[0] as CborArray
+                    val value = cborObject[1]
                     when (value) {
                         is CborArray -> {
                             utxo {
@@ -209,10 +210,10 @@ fun String.cborHexToUtxo(): Utxo {
                                             Bech32.encode("addr_test", bytes)
                                         }
                                     }
-                                val valueAmount = value.elementAt(1)
+                                val valueAmount = value[1]
                                 lovelace =
                                     when (valueAmount) {
-                                        is CborInteger -> valueAmount.bigIntegerValue().toString()
+                                        is CborInteger -> valueAmount.value.toString()
 
                                         is CborArray -> valueAmount.elementToBigInteger(0).toString()
 
@@ -222,20 +223,19 @@ fun String.cborHexToUtxo(): Utxo {
                                     }
                                 if (valueAmount is CborArray) {
                                     nativeAssets.addAll(
-                                        (valueAmount.elementAt(1) as CborMap)
-                                            .mapValue()
+                                        (valueAmount[1] as CborMap)
+                                            .entries
                                             .flatMap { (policyCborObject, valueCborObject) ->
                                                 val policy =
-                                                    (policyCborObject as CborByteString).byteArrayValue()[0].toHexString()
-                                                val namesCborMap = (valueCborObject as CborMap).mapValue()
+                                                    (policyCborObject as CborByteString).toByteArray().toHexString()
+                                                val namesCborMap = (valueCborObject as CborMap).entries
                                                 namesCborMap.map { (nameCborObject, amountCborObject) ->
                                                     val name =
                                                         (nameCborObject as CborByteString)
-                                                            .byteArrayValue()
-                                                            .getOrElse(0) { ByteArray(0) }
+                                                            .toByteArray()
                                                             .toHexString()
                                                     val amount =
-                                                        (amountCborObject as CborInteger).bigIntegerValue().toString()
+                                                        (amountCborObject as CborInteger).value.toString()
                                                     nativeAsset {
                                                         this.policy = policy
                                                         this.name = name
@@ -254,8 +254,8 @@ fun String.cborHexToUtxo(): Utxo {
                             utxo {
                                 hash = hashIxArray.elementToHexString(0)
                                 ix = hashIxArray.elementToInt(1).toLong()
-                                value.get(CborInteger.create(0))?.let { addressCborObject: CborObject ->
-                                    (addressCborObject as CborByteString).byteArrayValue()[0].let { bytes ->
+                                value[CborInteger(0)]?.let { addressCborObject: CborDataItem ->
+                                    (addressCborObject as CborByteString).toByteArray().let { bytes ->
                                         address =
                                             if (bytes[0] in PAYMENT_ADDRESS_PREFIXES_MAINNET) {
                                                 Bech32.encode("addr", bytes)
@@ -264,10 +264,10 @@ fun String.cborHexToUtxo(): Utxo {
                                             }
                                     }
                                 }
-                                val valueAmount = value.get(CborInteger.create(1))
+                                val valueAmount = value[CborInteger(1)]
                                 lovelace =
                                     when (valueAmount) {
-                                        is CborInteger -> valueAmount.bigIntegerValue().toString()
+                                        is CborInteger -> valueAmount.value.toString()
 
                                         is CborArray -> valueAmount.elementToBigInteger(0).toString()
 
@@ -277,20 +277,19 @@ fun String.cborHexToUtxo(): Utxo {
                                     }
                                 if (valueAmount is CborArray) {
                                     nativeAssets.addAll(
-                                        (valueAmount.elementAt(1) as CborMap)
-                                            .mapValue()
+                                        (valueAmount[1] as CborMap)
+                                            .entries
                                             .flatMap { (policyCborObject, valueCborObject) ->
                                                 val policy =
-                                                    (policyCborObject as CborByteString).byteArrayValue()[0].toHexString()
-                                                val namesCborMap = (valueCborObject as CborMap).mapValue()
+                                                    (policyCborObject as CborByteString).toByteArray().toHexString()
+                                                val namesCborMap = (valueCborObject as CborMap).entries
                                                 namesCborMap.map { (nameCborObject, amountCborObject) ->
                                                     val name =
                                                         (nameCborObject as CborByteString)
-                                                            .byteArrayValue()
-                                                            .getOrElse(0) { ByteArray(0) }
+                                                            .toByteArray()
                                                             .toHexString()
                                                     val amount =
-                                                        (amountCborObject as CborInteger).bigIntegerValue().toString()
+                                                        (amountCborObject as CborInteger).value.toString()
                                                     nativeAsset {
                                                         this.policy = policy
                                                         this.name = name

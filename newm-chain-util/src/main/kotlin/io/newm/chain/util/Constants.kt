@@ -1,7 +1,7 @@
 package io.newm.chain.util
 
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborTextString
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborTextString
 import java.math.BigInteger
 
 object Constants {
@@ -67,20 +67,20 @@ object Constants {
     val NONCE_VRF_HEADER = ByteArray(1) { 0x4E.toByte() } // 'N'
     val LEADER_VRF_HEADER = ByteArray(1) { 0x4C.toByte() } // 'L'
 
-    val UTXO_ADDRESS_INDEX: CborInteger = CborInteger.create(0)
-    val UTXO_AMOUNT_INDEX: CborInteger = CborInteger.create(1)
-    val UTXO_DATUM_INDEX: CborInteger = CborInteger.create(2)
-    val UTXO_SCRIPT_REF_INDEX: CborInteger = CborInteger.create(3)
+    val UTXO_ADDRESS_INDEX: CborInteger = CborInteger(0)
+    val UTXO_AMOUNT_INDEX: CborInteger = CborInteger(1)
+    val UTXO_DATUM_INDEX: CborInteger = CborInteger(2)
+    val UTXO_SCRIPT_REF_INDEX: CborInteger = CborInteger(3)
 
-    val TX_SPENT_UTXOS_INDEX: CborInteger = CborInteger.create(0)
-    val TX_DEST_UTXOS_INDEX: CborInteger = CborInteger.create(1) // destination addresses are at index 1
-    val TX_FEE_INDEX: CborInteger = CborInteger.create(2)
-    val TX_TTL_INDEX: CborInteger = CborInteger.create(3)
-    val TX_CERTS_INDEX: CborInteger = CborInteger.create(4)
-    val TX_VALIDITY_INTERVAL_START = CborInteger.create(8)
-    val TX_MINTS_INDEX: CborInteger = CborInteger.create(9)
-    val TX_COLLAT_UTXOS_INDEX: CborInteger = CborInteger.create(13)
-    val TX_WITNESS_DATUM_INDEX: CborInteger = CborInteger.create(4)
+    val TX_SPENT_UTXOS_INDEX: CborInteger = CborInteger(0)
+    val TX_DEST_UTXOS_INDEX: CborInteger = CborInteger(1) // destination addresses are at index 1
+    val TX_FEE_INDEX: CborInteger = CborInteger(2)
+    val TX_TTL_INDEX: CborInteger = CborInteger(3)
+    val TX_CERTS_INDEX: CborInteger = CborInteger(4)
+    val TX_VALIDITY_INTERVAL_START = CborInteger(8)
+    val TX_MINTS_INDEX: CborInteger = CborInteger(9)
+    val TX_COLLAT_UTXOS_INDEX: CborInteger = CborInteger(13)
+    val TX_WITNESS_DATUM_INDEX: CborInteger = CborInteger(4)
 
     val STAKE_REGISTRATION_CERT_INDEX: BigInteger = BigInteger.valueOf(0L)
     val STAKE_DEREGISTRATION_CERT_INDEX: BigInteger = BigInteger.valueOf(1L)
@@ -88,11 +88,11 @@ object Constants {
     val POOL_REGISTRATION_CERT_INDEX: BigInteger = BigInteger.valueOf(3L)
 
     const val NFT_METADATA_KEY = "721"
-    val NFT_METADATA_KEY_NAME: CborTextString = CborTextString.create("name")
-    val NFT_METADATA_KEY_IMAGE: CborTextString = CborTextString.create("image")
-    val NFT_METADATA_KEY_DESC: CborTextString = CborTextString.create("description")
-    val FT_METADATA_KEY_DECIMALS: CborTextString = CborTextString.create("decimals")
-    val FT_METADATA_KEY_DESC: CborTextString = CborTextString.create("desc")
+    val NFT_METADATA_KEY_NAME: CborTextString = CborTextString("name")
+    val NFT_METADATA_KEY_IMAGE: CborTextString = CborTextString("image")
+    val NFT_METADATA_KEY_DESC: CborTextString = CborTextString("description")
+    val FT_METADATA_KEY_DECIMALS: CborTextString = CborTextString("decimals")
+    val FT_METADATA_KEY_DESC: CborTextString = CborTextString("desc")
 
     const val BYRON_TO_SHELLEY_EPOCHS_MAINNET = 208L
     const val BYRON_TO_SHELLEY_EPOCHS_GUILD = 1L

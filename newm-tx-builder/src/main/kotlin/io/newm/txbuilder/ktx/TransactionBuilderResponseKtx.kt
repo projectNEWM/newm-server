@@ -1,19 +1,19 @@
 package io.newm.txbuilder.ktx
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
-import com.google.iot.cbor.CborObject
 import io.newm.chain.grpc.Redeemer
 import io.newm.chain.grpc.TransactionBuilderResponse
 import io.newm.chain.grpc.exUnits
 import io.newm.chain.grpc.redeemer
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
 
-private val KEY_FEE: CborInteger = CborInteger.create(2)
-private val KEY_TOTAL_COLLATERAL = CborInteger.create(17)
-private val KEY_REDEEMERS: CborInteger = CborInteger.create(5)
-private val KEY_VALIDITY_INTERVAL_START: CborInteger = CborInteger.create(8)
-private val KEY_TTL: CborInteger = CborInteger.create(3)
+private val KEY_FEE: CborInteger = CborInteger(2L)
+private val KEY_TOTAL_COLLATERAL = CborInteger(17L)
+private val KEY_REDEEMERS: CborInteger = CborInteger(5L)
+private val KEY_VALIDITY_INTERVAL_START: CborInteger = CborInteger(8L)
+private val KEY_TTL: CborInteger = CborInteger(3L)
 
 interface TxFields {
     val fee: Long
@@ -21,60 +21,59 @@ interface TxFields {
     val redeemers: List<Redeemer>
     val validityStartSlot: Long?
     val validityEndSlot: Long?
-    // TODO: add more fields later as needed
 }
 
 fun ByteArray.extractTxCborFields(): TxFields {
-    val tx = CborObject.createFromCborByteArray(this) as CborArray
-    val txBody = tx.elementAt(0) as CborMap
-    val witnessSet = tx.elementAt(1) as CborMap
+    val tx = Cbor.decodeFull(this) as CborArray
+    val txBody = tx[0] as CborMap
+    val witnessSet = tx[1] as CborMap
     return object : TxFields {
         override val fee: Long by lazy {
-            (txBody[KEY_FEE] as CborInteger).longValue()
+            (txBody[KEY_FEE] as CborInteger).longValueExact()
         }
 
         override val totalCollateral: Long by lazy {
-            (txBody[KEY_TOTAL_COLLATERAL] as CborInteger).longValue()
+            (txBody[KEY_TOTAL_COLLATERAL] as CborInteger).longValueExact()
         }
 
         override val validityStartSlot: Long? by lazy {
-            (txBody[KEY_VALIDITY_INTERVAL_START] as? CborInteger)?.longValue()
+            (txBody[KEY_VALIDITY_INTERVAL_START] as? CborInteger)?.longValueExact()
         }
 
         override val validityEndSlot: Long? by lazy {
-            (txBody[KEY_TTL] as? CborInteger)?.longValue()
+            (txBody[KEY_TTL] as? CborInteger)?.longValueExact()
         }
 
         override val redeemers: List<Redeemer> by lazy {
-            when (witnessSet[KEY_REDEEMERS]) {
+            when (val redeemersItem = witnessSet[KEY_REDEEMERS]) {
                 is CborArray -> {
-                    (witnessSet[KEY_REDEEMERS] as CborArray).map {
+                    redeemersItem.map {
                         redeemer {
                             val redeemerArray = it as CborArray
-                            tagValue = (redeemerArray.elementAt(0) as CborInteger).intValueExact()
-                            index = (redeemerArray.elementAt(1) as CborInteger).longValue()
-                            data = redeemerArray.elementAt(2).toPlutusData()
+                            tagValue = (redeemerArray[0] as CborInteger).intValueExact()
+                            index = (redeemerArray[1] as CborInteger).longValueExact()
+                            data = redeemerArray[2].toPlutusData()
                             exUnits = exUnits {
-                                val exUnitsArray = redeemerArray.elementAt(3) as CborArray
-                                mem = (exUnitsArray.elementAt(0) as CborInteger).longValue()
-                                steps = (exUnitsArray.elementAt(1) as CborInteger).longValue()
+                                val exUnitsArray = redeemerArray[3] as CborArray
+                                mem = (exUnitsArray[0] as CborInteger).longValueExact()
+                                steps = (exUnitsArray[1] as CborInteger).longValueExact()
                             }
                         }
                     }
                 }
 
                 is CborMap -> {
-                    (witnessSet[KEY_REDEEMERS] as CborMap).entrySet().map { (key, value) ->
+                    redeemersItem.entries.map { (key, value) ->
                         redeemer {
                             val keyArray = key as CborArray
                             val redeemerArray = value as CborArray
-                            tagValue = (keyArray.elementAt(0) as CborInteger).intValueExact()
-                            index = (keyArray.elementAt(1) as CborInteger).longValue()
-                            data = redeemerArray.elementAt(0).toPlutusData()
+                            tagValue = (keyArray[0] as CborInteger).intValueExact()
+                            index = (keyArray[1] as CborInteger).longValueExact()
+                            data = redeemerArray[0].toPlutusData()
                             exUnits = exUnits {
-                                val exUnitsArray = redeemerArray.elementAt(1) as CborArray
-                                mem = (exUnitsArray.elementAt(0) as CborInteger).longValue()
-                                steps = (exUnitsArray.elementAt(1) as CborInteger).longValue()
+                                val exUnitsArray = redeemerArray[1] as CborArray
+                                mem = (exUnitsArray[0] as CborInteger).longValueExact()
+                                steps = (exUnitsArray[1] as CborInteger).longValueExact()
                             }
                         }
                     }

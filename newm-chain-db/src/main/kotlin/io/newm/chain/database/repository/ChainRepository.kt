@@ -2,17 +2,17 @@ package io.newm.chain.database.repository
 
 import io.newm.chain.database.entity.ChainBlock
 import io.newm.chain.database.entity.MonitoredAddressChain
-import io.newm.kogmios.protocols.model.PointDetail
-import io.newm.kogmios.protocols.model.Tip
+import io.newm.chain.util.model.ChainPoint
+import io.newm.chain.util.model.ChainTip
 
 interface ChainRepository {
-    fun getFindIntersectPairs(): List<PointDetail>
+    fun getFindIntersectPairs(): List<ChainPoint>
 
-    fun getPointAfterSlot(slot: Long): PointDetail?
+    fun getPointAfterSlot(slot: Long): ChainPoint?
 
-    fun getTip(): PointDetail?
+    fun getTip(): ChainPoint?
 
-    fun getTipInfo(): Tip?
+    fun getTipInfo(): ChainTip?
 
     fun getVrfByPoolId(poolId: String): String?
 
@@ -34,7 +34,7 @@ interface ChainRepository {
         currentBlockNumber: Long
     ): Int
 
-    fun getFindIntersectPairsAddressChain(address: String): List<PointDetail>
+    fun getFindIntersectPairsAddressChain(address: String): List<ChainPoint>
 
     fun insertMonitoredAddressChain(monitoredAddressChain: MonitoredAddressChain): Long
 
