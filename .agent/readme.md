@@ -1,168 +1,97 @@
-# 📚 NEWM Server Agent Documentation Index
+# NEWM Chain Agent Documentation Index
 
-> **For AI Agents:** Read this file first to understand available documentation and when to reference each resource.
-
-This folder contains all the documentation needed for AI agents to effectively assist with development on the NEWM Server project. Use this index to quickly navigate to the relevant documentation for your current task.
+> **Central hub for all AI agent documentation.** Read this first to navigate the NEWM Chain codebase effectively.
 
 ---
 
-## 🗺️ Quick Navigation
+## Quick Navigation
 
-| Folder | Purpose | When to Read |
-|--------|---------|--------------|
-| [`/system`](./system/) | Architecture, schemas, API endpoints | **First**, for any architectural decisions or understanding system design |
-| [`/task`](./task/) | PRDs and implementation plans history | When implementing new features similar to past work |
-| [`/SOPs`](./SOPs/) | Standard Operating Procedures | When encountering known issues or following established patterns |
-| [`/workflows`](./workflows/) | Step-by-step development workflows | When executing specific development tasks |
+### System Documentation (`system/`)
+Core technical architecture and schema documentation:
 
----
+| Document | Description |
+|----------|-------------|
+| [architecture.md](./system/architecture.md) | System overview, module dependency graph, daemon & gRPC architecture |
+| [database-schema.md](./system/database-schema.md) | `newm-chain-db` PostgreSQL tables, Exposed definitions, and Flyway migrations |
 
-## 📁 Folder Details
+### Workflows (`workflows/`)
+Step-by-step operational guides (accessible via slash commands):
 
-### `/system` — Architecture & Schemas
+| Command | Document | Description |
+|---------|----------|-------------|
+| `/build` | [build.md](./workflows/build.md) | Build all project modules and fat JAR |
+| `/test` | [test.md](./workflows/test.md) | Run unit and integration test suites |
+| `/backend` | [backend.md](./workflows/backend.md) | Kotlin backend, gRPC, and Exposed development |
+| `/backend_dependencies` | [backend_dependencies.md](./workflows/backend_dependencies.md) | Check and update Gradle dependencies |
+| `/database` | [database.md](./workflows/database.md) | Database migrations and persistence workflow |
+| `/kotlin_migration` | [kotlin_migration.md](./workflows/kotlin_migration.md) | Safe Java to Kotlin migration guide |
+| `/update-doc` | [update-doc.md](./workflows/update-doc.md) | Update this documentation |
 
-**The source of truth for major architectural decisions.**
+### Skills (`skills/`)
+- [`newm-chain-grpc`](./skills/newm-chain-grpc/SKILL.md) — Querying and testing `newm-chain` gRPC endpoints with `grpcurl`
+- [`cbor-encoding-decoding`](./skills/cbor-encoding-decoding/SKILL.md) — CBOR encoding/decoding with `cbor-diag`
+- [`git-commit-formatter`](./skills/git-commit-formatter/SKILL.md) — Conventional Commits message formatting
 
-Read these files to understand:
-- Overall system architecture and component relationships
-- Database schemas and entity relationships
-- API endpoints and contracts
-- Integration patterns with external services
+### Standard Operating Procedures (`SOPs/`)
+- [SOPs/readme.md](./SOPs/readme.md) — Index and template for operational troubleshooting guides
 
-Files:
-- `architecture.md` — System overview, module dependencies, data flow
-- `database-schema.md` — Database entities, relationships, Exposed ORM patterns
-- `api-endpoints.md` — REST endpoints, request/response formats
-
----
-
-### `/task` — Implementation History
-
-**Successful PRDs and implementation plans for reference.**
-
-Before implementing a feature:
-1. Check if a similar feature was implemented before
-2. Use past plans as templates for consistency
-3. Follow established patterns from successful implementations
-
-This folder uses subdirectories per major feature/task.
+### Task History (`task/`)
+- [task/readme.md](./task/readme.md) — Index and templates for PRDs and implementation plans
+- [newm-chain-db-performance-prd.md](./task/newm-chain-db-improvement/newm-chain-db-performance-prd.md) — Database performance improvement PRD
 
 ---
 
-### `/SOPs` — Standard Operating Procedures
+## Project Overview
 
-**Learnings from resolved issues and best practices.**
+**NEWM Chain** is a Kotlin/JVM multi-module project providing a Cardano blockchain indexer, address/asset monitor, transaction builder, and gRPC API (`newmchain.NewmChain`).
 
-When an issue is resolved or a complex integration succeeds:
-1. Document the step-by-step solution
-2. Include common pitfalls and how to avoid them
-3. Reference related code or configuration
+### Tech Stack
 
-**To create a new SOP**, ask the agent:
-> "Generate SOP for [task/integration name]"
+| Layer | Technology | Modules |
+|-------|------------|---------|
+| **Server & gRPC** | Kotlin 2.x, Java 21, Ktor + `ktor-grpc`, gRPC-Kotlin, Protobuf | `newm-chain`, `newm-chain-grpc`, `ktor-grpc` |
+| **Cardano Node Client** | UTxORPC gRPC over UDS/TCP, Netty native transport | `newm-chain-node-client` |
+| **Transaction Builder & Crypto** | `kotlinx-cbor`, BouncyCastle, EdDSA, Apache Commons | `newm-tx-builder`, `newm-chain-util` |
+| **Persistence** | PostgreSQL, Exposed ORM, HikariCP, Flyway | `newm-chain-db`, `newm-chain` |
+| **DI & Utilities** | Koin, Caffeine, Sentry, Kotlin Logging | `newm-chain`, `newm-objectpool` |
 
----
-
-### `/workflows` — Development Workflows
-
-**Step-by-step guides for common development tasks.**
-
-Available workflows:
-
-| Workflow | Description | Trigger |
-|----------|-------------|---------|
-| [`admin.md`](./workflows/admin.md) | NEWM Admin desktop app (Rust/GPUI) | `/admin` |
-| [`build.md`](./workflows/build.md) | Build all modules | `/build` |
-| [`test.md`](./workflows/test.md) | Run test suites | `/test` |
-| [`backend.md`](./workflows/backend.md) | Backend Kotlin development | `/backend` |
-| [`backend_dependencies.md`](./workflows/backend_dependencies.md) | Check and update dependencies | `/backend_dependencies` |
-| [`database.md`](./workflows/database.md) | Database migrations | `/database` |
-| [`kotlin_migration.md`](./workflows/kotlin_migration.md) | Java to Kotlin migration | `/kotlin_migration` |
-| [`update-doc.md`](./workflows/update-doc.md) | Update documentation | `/update-doc` |
-
----
-
-## 🏗️ Project Overview
-
-**NEWM Server** is the backend for the NEWM music platform on Cardano. It provides REST APIs for mobile apps and the artist portal, enabling artists to distribute, tokenize, and earn from their music.
-
-### Technology Stack
-
-| Layer | Technology | Key Modules |
-|-------|------------|-------------|
-| **Backend** | Kotlin 2.x on Java 21, Ktor | `newm-server` |
-| **Admin App** | Rust, GPUI | `newm-admin` |
-| **SDK** | Kotlin | `ardrive-turbo-kotlin` |
-| **ORM** | Exposed (Kotlin SQL framework) | Tables in `features/*/database/` |
-| **DI** | Koin | Modules in `*KoinModule.kt` |
-| **Database** | PostgreSQL | Flyway migrations |
-| **Scheduling** | Quartz | `features/scheduler/` |
-| **Blockchain** | Cardano (gRPC via Ogmios) | `newm-chain`, `newm-tx-builder` |
-| **Cloud** | AWS (S3, SQS, KMS, Secrets Manager) | AWS SDK |
-
-### Module Dependency Overview
+### High-Level Flow
 
 ```
-newm-server (REST API)
-├── newm-shared (Utilities, serialization)
-├── newm-chain-grpc (Blockchain gRPC client)
-├── newm-chain-util (Chain utilities)
-└── newm-tx-builder (Transaction building)
-
-newm-chain (Blockchain Indexer)
-├── newm-chain-db (Persistence)
-├── newm-chain-grpc (gRPC definitions)
-└── Ogmios (External Cardano interface)
+gRPC Clients (port 3737, JWT + optional TLS)
+                   │
+                   ▼
+             newm-chain (ktor-grpc)
+        ┌──────────┼──────────┐
+        ▼          ▼          ▼
+  newm-chain-db  newm-tx-   newm-chain-node-client
+  (PostgreSQL)   builder    (UTxORPC -> Cardano Node)
 ```
-
-### Feature Domains
-
-The `io.newm.server.features` package contains:
-- `user` — User accounts, OAuth, verification
-- `song` — Song metadata, audio processing
-- `earnings` — Artist earnings management
-- `distribution` — Music distribution to DSPs
-- `minting` — NFT minting on Cardano
-- `collaboration` — Artist collaborations
-- `marketplace` — NFT marketplace
-- `playlist` — Playlist management
-- `cardano` — Cardano wallet operations
-- `walletconnection` — Wallet linking
 
 ---
 
-## ⚡ Quick Commands
+## Quick Commands
 
-### Build & Test
 ```bash
 # Build all modules
 ./gradlew build
 
+# Build deployable fat JAR
+./gradlew :newm-chain:shadowJar
+
 # Run all tests
 ./gradlew test
 
-# Run specific module tests
-./gradlew :newm-server:test
+# Run tests for a specific module
+./gradlew :newm-chain:test
+./gradlew :newm-chain-db:test
+./gradlew :newm-tx-builder:test
 
-# Integration tests
-./gradlew integTestGarage
-./gradlew integTestStudio
-```
-
-### Code Quality
-```bash
-# Lint check
+# Lint / format
 ./gradlew ktlintCheck
-
-# Auto-fix formatting
 ./gradlew ktlintFormat
 ```
 
 ---
 
-## 🔐 Security Notes
-
-- Never commit secrets or API keys
-- Use AWS Secrets Manager for sensitive configuration
-- JWT authentication via Ktor Auth plugin
-- See `.env.sample` for required environment variables
+**Last Updated:** December 2026

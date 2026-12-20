@@ -37,7 +37,6 @@ dependencies {
     implementation(project(":newm-chain-node-client"))
     implementation(project(":newm-tx-builder"))
     implementation(project(":newm-objectpool"))
-    implementation(project(":newm-shared"))
     implementation(Dependencies.KotlinxCbor.CBOR)
     implementation(Dependencies.KotlinxCbor.CBOR_DSL)
     implementation(Dependencies.KotlinxCbor.CBOR_CARDANO)
@@ -82,8 +81,6 @@ dependencies {
     implementation(Dependencies.FlywayDB.POSTGRES)
     implementation(Dependencies.Sentry.CORE)
     implementation(Dependencies.Sentry.LOGBACK)
-    implementation(Dependencies.ApacheCommonsEmail.ALL)
-    implementation(Dependencies.JBCrypt.ALL)
 
     testImplementation(platform(Dependencies.JUnit.BOM))
     testImplementation(Dependencies.JUnit.JUPITER_API)

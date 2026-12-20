@@ -1,6 +1,10 @@
 package io.newm.chain.grpc
 
 import io.ktor.server.application.ApplicationEnvironment
+import io.newm.chain.ktx.getConfigBoolean
+import io.newm.chain.ktx.getConfigInt
+import io.newm.chain.ktx.getConfigLong
+import io.newm.chain.ktx.getConfigString
 import io.newm.chain.node.client.CardanoNodeChannelFactory
 import io.newm.chain.node.client.CardanoNodeChannelHandle
 import io.newm.chain.node.client.CardanoNodeGrpcConfig
@@ -11,10 +15,6 @@ import io.newm.chain.node.client.UtxoRpcTxSubmissionClient
 import io.newm.chain.util.client.ChainSyncClient
 import io.newm.chain.util.client.LedgerQueryClient
 import io.newm.chain.util.client.TxSubmissionClient
-import io.newm.shared.ktx.getConfigBoolean
-import io.newm.shared.ktx.getConfigInt
-import io.newm.shared.ktx.getConfigLong
-import io.newm.shared.ktx.getConfigString
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.dsl.onClose

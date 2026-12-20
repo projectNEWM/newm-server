@@ -22,8 +22,7 @@ import io.newm.chain.util.model.ChainSyncEvent
 import io.newm.chain.util.model.DecodedBlock
 import io.newm.chain.util.toCreatedUtxoMap
 import io.newm.chain.util.toSpentUtxoMap
-import io.newm.shared.daemon.Daemon
-import io.newm.shared.koin.inject
+import io.newm.chain.di.inject
 import io.newm.txbuilder.ktx.cborHexToPlutusData
 import java.io.ByteArrayOutputStream
 import java.time.Instant

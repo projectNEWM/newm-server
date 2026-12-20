@@ -4,9 +4,9 @@
 
 FROM gradle:7-jdk21 AS build
 
-RUN mkdir -p /home/gradle/newm-server
-COPY --chown=gradle:gradle . /home/gradle/newm-server
-WORKDIR /home/gradle/newm-server
+RUN mkdir -p /home/gradle/newm-chain
+COPY --chown=gradle:gradle . /home/gradle/newm-chain
+WORKDIR /home/gradle/newm-chain
 RUN ./gradlew :newm-chain:shadowJar --no-daemon
 
 #
@@ -21,7 +21,7 @@ RUN mkdir -p /opt/newm/newm-chain  \
 
 USER newm-chain
 
-COPY --from=build /home/gradle/newm-server/newm-chain/build/libs/*.jar /opt/newm/newm-chain/newm-chain.jar
+COPY --from=build /home/gradle/newm-chain/newm-chain/build/libs/*.jar /opt/newm/newm-chain/newm-chain.jar
 
 WORKDIR /opt/newm/newm-chain
 

@@ -5,8 +5,8 @@ import io.ktor.server.application.install
 import io.newm.chain.daemon.daemonsKoinModule
 import io.newm.chain.database.databaseKoinModule
 import io.newm.chain.grpc.grpcKoinModule
+import io.newm.chain.ktx.getConfigSplitStrings
 import io.newm.chain.ledger.ledgerKoinModule
-import io.newm.shared.ktx.getConfigSplitStrings
 import org.koin.dsl.module
 import org.koin.ktor.plugin.Koin
 import org.slf4j.LoggerFactory
