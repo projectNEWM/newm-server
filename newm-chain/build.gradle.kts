@@ -109,7 +109,7 @@ tasks.withType<ShadowJar> {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     mergeServiceFiles()
 
-    filesNotMatching("META-INF/services/**") {
+    filesNotMatching(listOf("META-INF/services/**", "META-INF/*.kotlin_module")) {
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     }
 }

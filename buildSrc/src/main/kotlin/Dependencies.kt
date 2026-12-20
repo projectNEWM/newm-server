@@ -74,10 +74,9 @@ object Dependencies {
 
     object Koin {
         private const val VERSION = Versions.KOIN
-        private const val VERSION_TEST = Versions.KOIN_TEST
 
-        const val KTOR = "io.insert-koin:koin-ktor3:$VERSION"
-        const val JUNIT = "io.insert-koin:koin-test-junit5:$VERSION_TEST"
+        const val KTOR = "io.insert-koin:koin-ktor:$VERSION"
+        const val JUNIT = "io.insert-koin:koin-test-junit5:$VERSION"
     }
 
     object Exposed {
@@ -185,6 +184,7 @@ object Dependencies {
     object Netty {
         private const val VERSION = Versions.NETTY
 
+        const val BOM = "io.netty:netty-bom:$VERSION"
         const val TRANSPORT_NATIVE_EPOLL_X86_64 = "io.netty:netty-transport-native-epoll:$VERSION:linux-x86_64"
         const val TRANSPORT_NATIVE_EPOLL_AARCH_64 = "io.netty:netty-transport-native-epoll:$VERSION:linux-aarch_64"
         const val TRANSPORT_NATIVE_KQUEUE_X86_64 = "io.netty:netty-transport-native-kqueue:$VERSION:osx-x86_64"

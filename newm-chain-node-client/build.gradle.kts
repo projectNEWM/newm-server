@@ -61,6 +61,7 @@ dependencies {
     api(Dependencies.Protobuf.KOTLIN)
     api(Dependencies.GrpcKotlin.STUB)
 
+    api(platform(Dependencies.Netty.BOM))
     implementation(Dependencies.Netty.TRANSPORT_NATIVE_EPOLL_X86_64)
     implementation(Dependencies.Netty.TRANSPORT_NATIVE_EPOLL_AARCH_64)
     implementation(Dependencies.Netty.TRANSPORT_NATIVE_KQUEUE_X86_64)
