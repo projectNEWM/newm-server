@@ -4,16 +4,16 @@ import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.github.benmanes.caffeine.cache.RemovalCause
 import com.github.benmanes.caffeine.cache.RemovalListener
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
-import com.google.iot.cbor.CborReader
 import io.newm.chain.util.Constants.TX_TTL_INDEX
 import io.newm.chain.util.getInstantAtSlot
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
 
 /**
  * Temporary storage for submitted transactions so we can look them up when they land on a block
@@ -119,10 +119,10 @@ class SubmittedTransactionCacheImpl : SubmittedTransactionCache {
     private fun extractValidityEndSlot(txSigned: ByteArray): Long? =
         try {
             // Extract just the TTL field from the signed transaction CBOR. No need to use the full deserialization.
-            val top = CborReader.createFromByteArray(txSigned).readDataItem() as? CborArray ?: return null
-            val txBody = top.elementAt(0) as? CborMap ?: return null
-            val ttl = txBody.get(TX_TTL_INDEX) as? CborInteger
-            ttl?.longValue()
+            val top = Cbor.decodeFull(txSigned) as? CborArray ?: return null
+            val txBody = top[0] as? CborMap ?: return null
+            val ttl = txBody[TX_TTL_INDEX] as? CborInteger
+            ttl?.longValueExact()
         } catch (_: Throwable) {
             null
         }

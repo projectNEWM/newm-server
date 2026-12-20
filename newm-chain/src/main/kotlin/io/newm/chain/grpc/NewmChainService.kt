@@ -1,21 +1,15 @@
 package io.newm.chain.grpc
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborByteString
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
-import com.google.iot.cbor.CborReader
-import com.google.iot.cbor.CborSimple
-import com.google.iot.cbor.CborTextString
 import com.google.protobuf.kotlin.toByteString
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.grpc.Status
 import io.newm.chain.cardano.address.Address
 import io.newm.chain.cardano.address.AddressCredential
 import io.newm.chain.cardano.address.BIP32PublicKey
-import io.newm.chain.database.repository.TransactionInfoIntegrityException
 import io.newm.chain.cardano.toLedgerAssetMetadataItem
 import io.newm.chain.database.repository.ChainRepository
 import io.newm.chain.database.repository.LedgerRepository
+import io.newm.chain.database.repository.TransactionInfoIntegrityException
 import io.newm.chain.ledger.SubmittedTransactionCache
 import io.newm.chain.model.toNativeAssetMap
 import io.newm.chain.util.Bech32
@@ -26,24 +20,23 @@ import io.newm.chain.util.Constants.ROLE_PAYMENT
 import io.newm.chain.util.Constants.ROLE_STAKING
 import io.newm.chain.util.Constants.stakeAddressFinderRegex
 import io.newm.chain.util.calculateTransactionId
+import io.newm.chain.util.client.LedgerQueryClient
+import io.newm.chain.util.client.TxSubmissionClient
 import io.newm.chain.util.config.Config
 import io.newm.chain.util.elementToByteArray
 import io.newm.chain.util.getCurrentEpoch
 import io.newm.chain.util.hexToByteArray
+import io.newm.chain.util.model.CardanoNetworkEra
+import io.newm.chain.util.model.DecodedBlock
+import io.newm.chain.util.model.TxEvalResult
 import io.newm.chain.util.toCreatedUtxoMap
 import io.newm.chain.util.toHexString
-import io.newm.kogmios.StateQueryClient
-import io.newm.kogmios.protocols.model.Block
-import io.newm.kogmios.protocols.model.CardanoEra
-import io.newm.kogmios.protocols.model.result.EvaluateTxResult
-import io.newm.objectpool.useInstance
 import io.newm.shared.koin.inject
 import io.newm.txbuilder.TransactionBuilder
 import io.newm.txbuilder.ktx.cborHexToPlutusData
 import io.newm.txbuilder.ktx.verify
 import io.newm.txbuilder.ktx.withMinUtxo
 import io.sentry.Sentry
-import io.grpc.Status
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.experimental.and
@@ -60,15 +53,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.qualifier.named
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.dsl.cborArray
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborByteString
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
+import technology.westberg.kotlinx.cbor.model.CborSimpleValue
+import technology.westberg.kotlinx.cbor.model.CborTextString
 
 class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
     private val log = KotlinLogging.logger {}
     private val chainRepository: ChainRepository by inject()
     private val ledgerRepository: LedgerRepository by inject()
-    private val txSubmitClientPool: TxSubmitClientPool by inject()
-    private val stateQueryClientPool: StateQueryClientPool by inject()
+    private val txSubmissionClient: TxSubmissionClient by inject()
+    private val ledgerQueryClient: LedgerQueryClient by inject()
     private val submittedTransactionCache: SubmittedTransactionCache by inject()
-    private val confirmedBlockFlow: MutableSharedFlow<Block> by inject(named("confirmedBlockFlow"))
+    private val confirmedBlockFlow: MutableSharedFlow<DecodedBlock> by inject(named("confirmedBlockFlow"))
 
     override suspend fun queryUtxos(request: QueryUtxosRequest): QueryUtxosResponse {
         try {
@@ -249,7 +250,7 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
                 queryTipResponse {
                     slot = tip.slot
                     block = tip.height
-                    hash = tip.id
+                    hash = tip.hash
                 }
             } ?: queryTipResponse {
                 slot = 0L
@@ -282,21 +283,18 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
     override suspend fun submitTransaction(request: SubmitTransactionRequest): SubmitTransactionResponse =
         try {
             val cbor = request.cbor.toByteArray()
-            txSubmitClientPool.useInstance { client ->
-                val response = client.submit(cbor.toHexString())
-                val transactionId = response.result.transaction.id
-                if (submittedTransactionCache.get(transactionId) == null) {
-                    submittedTransactionCache.put(transactionId, cbor)
-                }
+            val transactionId = txSubmissionClient.submitTx(cbor)
+            if (submittedTransactionCache.get(transactionId) == null) {
+                submittedTransactionCache.put(transactionId, cbor)
+            }
 
-                ledgerRepository.updateLiveLedgerState(transactionId, cbor)
+            ledgerRepository.updateLiveLedgerState(transactionId, cbor)
 
-                submitTransactionResponse {
-                    result = "MsgAcceptTx"
-                    txId = transactionId
-                }.also {
-                    log.warn { "submitTransaction SUCCESS. txId: ${it.txId}" }
-                }
+            submitTransactionResponse {
+                result = "MsgAcceptTx"
+                txId = transactionId
+            }.also {
+                log.warn { "submitTransaction SUCCESS. txId: ${it.txId}" }
             }
         } catch (e: Throwable) {
             Sentry.addBreadcrumb(request.toString(), "NewmChainService")
@@ -371,9 +369,15 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
     override suspend fun queryCardanoEra(request: CardanoEraRequest): CardanoEraResponse =
         cardanoEraResponse {
             era =
-                stateQueryClientPool.useInstance { client ->
-                    io.newm.chain.grpc.CardanoEra
-                        .valueOf(client.health().currentEra.name)
+                when (val currentEra = ledgerQueryClient.readCurrentEra()) {
+                    CardanoNetworkEra.DIJKSTRA -> {
+                        io.newm.chain.grpc.CardanoEra.CONWAY
+                    }
+
+                    else -> {
+                        io.newm.chain.grpc.CardanoEra
+                            .valueOf(currentEra.name)
+                    }
                 }
         }
 
@@ -439,96 +443,91 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
 
     override suspend fun transactionBuilder(request: TransactionBuilderRequest): TransactionBuilderResponse =
         try {
-            txSubmitClientPool.useInstance { txSubmitClient ->
-                val stateQueryClient = txSubmitClient as StateQueryClient
-                val protocolParams = stateQueryClient.protocolParameters().result
-                val calculateTxExecutionUnits: suspend (ByteArray) -> EvaluateTxResult = { cborBytes ->
-                    // FIXME: We should use PlutoK, Aiken, or some other way to calculate the execution units without relying on Ogmios.
-                    // log.warn { "EvaluateTx: ${cborBytes.toHexString()}" }
-                    try {
-                        txSubmitClient.evaluate(cborBytes.toHexString()).result
-                    } catch (e: Throwable) {
-                        log.error { "EvaluateTx error: ${e.message}, cbor: ${cborBytes.toHexString()}" }
-                        throw e
+            val protocolParams = ledgerQueryClient.readParams()
+            val calculateTxExecutionUnits: suspend (ByteArray) -> TxEvalResult = { cborBytes ->
+                try {
+                    txSubmissionClient.evalTx(cborBytes)
+                } catch (e: Throwable) {
+                    log.error { "EvaluateTx error: ${e.message}, cbor: ${cborBytes.toHexString()}" }
+                    throw e
+                }
+            }
+            val calculateReferenceScriptBytes: suspend (Set<Utxo>) -> Long = { utxos ->
+                if (!ledgerQueryClient.readCurrentEra().isAtLeast(CardanoNetworkEra.CONWAY)) {
+                    // Not yet in Conway era, reference scripts don't cost anything
+                    0L
+                } else {
+                    utxos.sumOf { utxo ->
+                        val scriptRefHexLength =
+                            requireNotNull(
+                                ledgerRepository
+                                    .queryLiveUtxosByOutputRef(utxo.hash, utxo.ix.toInt())
+                                    .firstOrNull()
+                            ) { "Utxo not found in ledger: ${utxo.hash}#${utxo.ix}" }
+                                .scriptRef
+                                ?.length
+                                ?.toLong()
+                                ?: 0L
+                        // divide by 2 to get the ByteSize since the scriptRef is hex encoded
+                        scriptRefHexLength / 2L
                     }
                 }
-                val calculateReferenceScriptBytes: suspend (Set<Utxo>) -> Long = { utxos ->
-                    if (stateQueryClient.health().currentEra.ordinal < CardanoEra.CONWAY.ordinal) {
-                        // Not yet in Conway era, reference scripts don't cost anything
-                        0L
-                    } else {
-                        utxos.sumOf { utxo ->
-                            val scriptRefHexLength =
-                                requireNotNull(
-                                    ledgerRepository
-                                        .queryLiveUtxosByOutputRef(utxo.hash, utxo.ix.toInt())
-                                        .firstOrNull()
-                                ) { "Utxo not found in ledger: ${utxo.hash}#${utxo.ix}" }
-                                    .scriptRef
-                                    ?.length
-                                    ?.toLong()
-                                    ?: 0L
-                            // divide by 2 to get the ByteSize since the scriptRef is hex encoded
-                            scriptRefHexLength / 2L
-                        }
-                    }
-                }
+            }
 
-                val calculateReferenceScriptsVersions: suspend (Set<Utxo>) -> Set<Int> = { utxos ->
-                    utxos
-                        .mapNotNull { utxo ->
-                            val firstUtxo =
-                                ledgerRepository.queryLiveUtxosByOutputRef(utxo.hash, utxo.ix.toInt()).firstOrNull()
-                            firstUtxo?.scriptRefVersion ?: firstUtxo?.scriptRef?.let { scriptRef ->
-                                if (scriptRef.startsWith("010100")) {
-                                    3
-                                } else {
-                                    2
-                                }
+            val calculateReferenceScriptsVersions: suspend (Set<Utxo>) -> Set<Int> = { utxos ->
+                utxos
+                    .mapNotNull { utxo ->
+                        val firstUtxo =
+                            ledgerRepository.queryLiveUtxosByOutputRef(utxo.hash, utxo.ix.toInt()).firstOrNull()
+                        firstUtxo?.scriptRefVersion ?: firstUtxo?.scriptRef?.let { scriptRef ->
+                            if (scriptRef.startsWith("010100")) {
+                                3
+                            } else {
+                                2
                             }
-                        }.toSet()
+                        }
+                    }.toSet()
+            }
+
+            val updatedRequest =
+                if (request.signaturesCount == 0 && request.signingKeysCount == 0 && request.requiredSignersCount == 0) {
+                    // Calculate the number of different payment keys associated with all input utxos
+                    val requiredSigners =
+                        (request.sourceUtxosList + request.collateralUtxosList)
+                            .mapNotNull { utxo ->
+                                ledgerRepository.queryPublicKeyHashByOutputRef(utxo.hash, utxo.ix.toInt())
+                            }.distinct()
+                            .map {
+                                it.hexToByteArray().toByteString()
+                            }
+                    request
+                        .toBuilder()
+                        .addAllRequiredSigners(requiredSigners)
+                        .build()
+                } else {
+                    request
                 }
 
-                val updatedRequest =
-                    if (request.signaturesCount == 0 && request.signingKeysCount == 0 && request.requiredSignersCount == 0) {
-                        // Calculate the number of different payment keys associated with all input utxos
-                        val requiredSigners =
-                            (request.sourceUtxosList + request.collateralUtxosList)
-                                .mapNotNull { utxo ->
-                                    ledgerRepository.queryPublicKeyHashByOutputRef(utxo.hash, utxo.ix.toInt())
-                                }.distinct()
-                                .map {
-                                    it.hexToByteArray().toByteString()
-                                }
-                        request
-                            .toBuilder()
-                            .addAllRequiredSigners(requiredSigners)
-                            .build()
-                    } else {
-                        request
-                    }
-
-                val cardanoEra =
-                    if (updatedRequest.hasEra()) {
-                        CardanoEra.valueOf(updatedRequest.era.name)
-                    } else {
-                        CardanoEra.CONWAY
-                    }
-
-                val (txId, cborBytes) =
-                    TransactionBuilder.transactionBuilder(
-                        protocolParams,
-                        cardanoEra,
-                        calculateTxExecutionUnits,
-                        calculateReferenceScriptBytes,
-                        calculateReferenceScriptsVersions,
-                    ) {
-                        loadFrom(updatedRequest)
-                    }
-                transactionBuilderResponse {
-                    transactionId = txId
-                    transactionCbor = cborBytes.toByteString()
+            val cardanoEra =
+                if (updatedRequest.hasEra()) {
+                    CardanoNetworkEra.valueOf(updatedRequest.era.name)
+                } else {
+                    CardanoNetworkEra.CONWAY
                 }
+
+            val (txId, cborBytes) =
+                TransactionBuilder.transactionBuilder(
+                    protocolParams,
+                    cardanoEra,
+                    calculateTxExecutionUnits,
+                    calculateReferenceScriptBytes,
+                    calculateReferenceScriptsVersions,
+                ) {
+                    loadFrom(updatedRequest)
+                }
+            transactionBuilderResponse {
+                transactionId = txId
+                transactionCbor = cborBytes.toByteString()
             }
         } catch (e: Throwable) {
             Sentry.addBreadcrumb(request.toString(), "NewmChainService")
@@ -598,11 +597,8 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
 
     override suspend fun calculateMinUtxoForOutput(request: OutputUtxo): OutputUtxo {
         try {
-            return txSubmitClientPool.useInstance { txSubmitClient ->
-                val stateQueryClient = txSubmitClient as StateQueryClient
-                val protocolParams = stateQueryClient.protocolParameters().result
-                request.withMinUtxo(protocolParams.minUtxoDepositCoefficient.toLong())
-            }
+            val protocolParams = ledgerQueryClient.readParams()
+            return request.withMinUtxo(protocolParams.minUtxoDepositCoefficient)
         } catch (e: Throwable) {
             Sentry.addBreadcrumb(request.toString(), "NewmChainService")
             log.error(e) { "calculateMinUtxoForOutput error!" }
@@ -858,17 +854,15 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
     override suspend fun verifySignData(request: VerifySignDataRequest): VerifySignDataResponse {
         try {
             // process the COSE_Sign1 data
-            val sigData =
-                CborReader.createFromByteArray(request.signatureHex.hexToByteArray()).readDataItem() as CborArray
-            require(sigData.size() == 4) { "Invalid COSE_Sign1 data! It must be an array of size 4" }
+            val sigData = Cbor.decodeFull(request.signatureHex.hexToByteArray()) as CborArray
+            require(sigData.size == 4) { "Invalid COSE_Sign1 data! It must be an array of size 4" }
 
             // process the COSE_Sign1 protected header
-            val protectedHeader =
-                CborReader.createFromByteArray(sigData.elementToByteArray(0)).readDataItem() as CborMap
-            val protectedHeaderAlgorithm = protectedHeader.get(CborInteger.create(1)) as CborInteger
+            val protectedHeader = Cbor.decodeFull(sigData.elementToByteArray(0)) as CborMap
+            val protectedHeaderAlgorithm = protectedHeader[CborInteger(1)] as CborInteger
             require(protectedHeaderAlgorithm.intValueExact() == -8) { "Invalid COSE_Sign1 algorithm! It must be -8 (EdDSA)" }
             val protectedHeaderStakeAddressBytes =
-                (protectedHeader.get("address") as CborByteString).byteArrayValue()[0]
+                (protectedHeader[CborTextString("address")] as CborByteString).toByteArray()
             require(
                 protectedHeaderStakeAddressBytes[0] == Constants.STAKE_ADDRESS_KEY_PREFIX_TESTNET ||
                     protectedHeaderStakeAddressBytes[0] == Constants.STAKE_ADDRESS_KEY_PREFIX_MAINNET
@@ -883,9 +877,9 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
                 }
 
             // process the COSE_Sign1 unprotected header
-            val unprotectedHeader = sigData.elementAt(1) as CborMap
-            val hashed = unprotectedHeader.get("hashed") as CborSimple
-            require(hashed.equals(CborSimple.TRUE) || hashed.equals(CborSimple.FALSE)) {
+            val unprotectedHeader = sigData[1] as CborMap
+            val hashed = unprotectedHeader[CborTextString("hashed")] as CborSimpleValue
+            require(hashed == CborSimpleValue.TRUE || hashed == CborSimpleValue.FALSE) {
                 "Invalid COSE_Sign1 unprotected header! hashed must be boolean!"
             }
 
@@ -899,29 +893,28 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
             ) { "Stake address mismatch!, challenge: $challengeStakeAddress, header: $protectedHeaderStakeAddress" }
 
             val signature1Payload =
-                CborArray
-                    .create()
-                    .apply {
+                Cbor.encodeToByteArray(
+                    cborArray {
                         // context
-                        add(CborTextString.create("Signature1"))
+                        add("Signature1")
                         // protected header cbor
-                        add(CborByteString.create(sigData.elementToByteArray(0)))
+                        add(sigData.elementToByteArray(0))
                         // sign protected (not present in this case)
-                        add(CborByteString.create(ByteArray(0)))
+                        add(ByteArray(0))
                         // payload data bytes
-                        add(CborByteString.create(challengeBytes))
-                    }.toCborByteArray()
+                        add(challengeBytes)
+                    }
+                )
 
             // process the COSE_Sign1 key
-            val coseKey =
-                CborReader.createFromByteArray(request.publicKeyHex.hexToByteArray()).readDataItem() as CborMap
-            val kty = coseKey.get(CborInteger.create(1)) as CborInteger
+            val coseKey = Cbor.decodeFull(request.publicKeyHex.hexToByteArray()) as CborMap
+            val kty = coseKey[CborInteger(1)] as CborInteger
             require(kty.intValueExact() == 1) { "Invalid COSE_Sign1 key! kty must be 1 (OKP)" }
-            val alg = coseKey.get(CborInteger.create(3)) as CborInteger
+            val alg = coseKey[CborInteger(3)] as CborInteger
             require(alg.intValueExact() == -8) { "Invalid COSE_Sign1 key! alg must be -8 (EdDSA)" }
-            val crv = coseKey.get(CborInteger.create(-1)) as CborInteger
+            val crv = coseKey[CborInteger(-1)] as CborInteger
             require(crv.intValueExact() == 6) { "Invalid COSE_Sign1 key! crv must be 6 (Ed25519)" }
-            val x = (coseKey.get(CborInteger.create(-2)) as CborByteString).byteArrayValue()[0]
+            val x = (coseKey[CborInteger(-2)] as CborByteString).toByteArray()
             require(x.size == 32) { "Invalid COSE_Sign1 key! x must be 32 bytes" }
 
             val stakeAddressFromPublicKey =
@@ -967,24 +960,24 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
     override suspend fun verifySignTransaction(request: SubmitTransactionRequest): VerifySignDataResponse {
         try {
             val cbor = request.cbor.toByteArray()
-            val tx = CborReader.createFromByteArray(cbor).readDataItem() as CborArray
-            val txBody = tx.elementAt(0) as CborMap
+            val tx = Cbor.decodeFull(cbor) as CborArray
+            val txBody = tx[0] as CborMap
             val txId = calculateTransactionId(txBody)
-            val txAuxDataHash = (txBody.get(CborInteger.create(7)) as CborByteString).byteArrayValue()[0].toHexString()
-            val txAuxData = tx.elementAt(3) as? CborMap
+            val txAuxDataHash = (txBody[CborInteger(7)] as CborByteString).toByteArray().toHexString()
+            val txAuxData = tx[3] as? CborMap
             requireNotNull(txAuxData) { "Invalid transaction! txAuxData is missing!" }
-            require(txAuxData.tag == 259) { "Invalid aux data tag! It must be 259" }
+            require(txAuxData.tag?.tagNumber == 259L) { "Invalid aux data tag! It must be 259" }
             require(
-                Blake2b.hash256(txAuxData.toCborByteArray()).toHexString() == txAuxDataHash
+                Blake2b.hash256(Cbor.encodeToByteArray(txAuxData)).toHexString() == txAuxDataHash
             ) { "Invalid aux data hash!" }
 
             // extract the challengeString from the metadata so we can return it later
-            val txMetadata = txAuxData.get(CborInteger.create(0)) as? CborMap
+            val txMetadata = txAuxData[CborInteger(0)] as? CborMap
             requireNotNull(txMetadata) { "Invalid transaction! txMetadata is missing!" }
             val challengeString =
-                (txMetadata.get(CborInteger.create(674)) as? CborMap)?.let { metadataMap ->
-                    (metadataMap.get("msg") as? CborArray)?.let { msgArray ->
-                        msgArray.joinToString("") { (it as CborTextString).stringValue() }
+                (txMetadata[CborInteger(674)] as? CborMap)?.let { metadataMap ->
+                    (metadataMap[CborTextString("msg")] as? CborArray)?.let { msgArray ->
+                        msgArray.joinToString("") { (it as CborTextString).value }
                     }
                 }
             requireNotNull(challengeString) { "Invalid transaction! challengeString is missing!" }
@@ -995,7 +988,7 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
             val isMainnet = (challengeStakeAddressHeaderByte and 0x01.toByte() == 0x01.toByte())
 
             // process the required signer stake address
-            val requiredSignerBytes = (txBody.get(CborInteger.create(14)) as? CborArray)?.elementToByteArray(0)
+            val requiredSignerBytes = (txBody[CborInteger(14)] as? CborArray)?.elementToByteArray(0)
             requireNotNull(requiredSignerBytes) { "Invalid transaction! required signer bytes are missing!" }
             val requiredSignerStakeAddress =
                 Bech32.encode(
@@ -1011,7 +1004,7 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
             }
 
             // process the signatures
-            val signatures = (tx.elementAt(1) as? CborMap)?.get(CborInteger.create(0)) as? CborArray
+            val signatures = (tx[1] as? CborMap)?.get(CborInteger(0)) as? CborArray
             requireNotNull(signatures) { "Invalid transaction! signatures are missing!" }
             var foundSignature = false
             var isVerified = false

@@ -56,7 +56,7 @@ import io.newm.shared.ktx.info
 import io.newm.shared.ktx.orZero
 import io.newm.shared.ktx.toHexString
 import io.newm.txbuilder.ktx.sortByHashAndIx
-import io.newm.txbuilder.ktx.toCborObject
+import io.newm.txbuilder.ktx.toCborByteArray
 import io.newm.txbuilder.ktx.toPlutusData
 import java.math.BigDecimal
 import kotlin.time.Duration.Companion.milliseconds
@@ -493,7 +493,7 @@ class MintingRepositoryImpl(
                             amount = "1"
                         }
                     )
-                    datumHash = Blake2b.hash256(cip68Metadata.toCborObject().toCborByteArray()).toHexString()
+                    datumHash = Blake2b.hash256(cip68Metadata.toCborByteArray()).toHexString()
                 }
             )
 
@@ -717,7 +717,7 @@ class MintingRepositoryImpl(
                                 amount = "1"
                             }
                         )
-                        datumHash = Blake2b.hash256(cip68Metadata.toCborObject().toCborByteArray()).toHexString()
+                        datumHash = Blake2b.hash256(cip68Metadata.toCborByteArray()).toHexString()
                     }
                 )
             }

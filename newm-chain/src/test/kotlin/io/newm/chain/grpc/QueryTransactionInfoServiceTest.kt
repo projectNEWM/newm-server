@@ -9,7 +9,9 @@ import io.newm.chain.database.repository.ChainRepository
 import io.newm.chain.database.repository.LedgerRepository
 import io.newm.chain.database.repository.TransactionInfoIntegrityException
 import io.newm.chain.ledger.SubmittedTransactionCache
-import io.newm.kogmios.protocols.model.Block
+import io.newm.chain.util.client.LedgerQueryClient
+import io.newm.chain.util.client.TxSubmissionClient
+import io.newm.chain.util.model.DecodedBlock
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -74,10 +76,10 @@ class QueryTransactionInfoServiceTest {
                 module {
                     single { mockk<ChainRepository>(relaxed = true) }
                     single { ledgerRepository }
-                    single { mockk<TxSubmitClientPool>(relaxed = true) }
-                    single { mockk<StateQueryClientPool>(relaxed = true) }
+                    single { mockk<TxSubmissionClient>(relaxed = true) }
+                    single { mockk<LedgerQueryClient>(relaxed = true) }
                     single { mockk<SubmittedTransactionCache>(relaxed = true) }
-                    single(qualifier = named("confirmedBlockFlow")) { mockk<MutableSharedFlow<Block>>(relaxed = true) }
+                    single(qualifier = named("confirmedBlockFlow")) { mockk<MutableSharedFlow<DecodedBlock>>(relaxed = true) }
                 }
             )
         }

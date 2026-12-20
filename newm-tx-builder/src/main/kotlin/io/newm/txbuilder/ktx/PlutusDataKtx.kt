@@ -1,13 +1,5 @@
 package io.newm.txbuilder.ktx
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborByteString
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
-import com.google.iot.cbor.CborObject
-import com.google.iot.cbor.CborReader
-import com.google.iot.cbor.CborTag
-import com.google.protobuf.ByteString
 import com.google.protobuf.kotlin.toByteString
 import com.google.protobuf.kotlin.toByteStringUtf8
 import io.newm.chain.grpc.PlutusData
@@ -17,13 +9,25 @@ import io.newm.chain.grpc.PlutusDataMapItem
 import io.newm.chain.grpc.plutusData
 import io.newm.chain.util.hexToByteArray
 import io.newm.chain.util.toHexString
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.CborDecoderConfig
+import technology.westberg.kotlinx.cbor.DuplicateMapKeyPolicy
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborByteString
+import technology.westberg.kotlinx.cbor.model.CborDataItem
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
+import technology.westberg.kotlinx.cbor.model.CborTag
 
-fun String.cborHexToPlutusData(): PlutusData = CborReader.createFromByteArray(this.hexToByteArray()).readDataItem().toPlutusData(this)
+private val PLUTUS_DATA_DECODER_CONFIG =
+    CborDecoderConfig(duplicateMapKeyPolicy = DuplicateMapKeyPolicy.OVERWRITE_WITH_LAST)
+
+fun String.cborHexToPlutusData(): PlutusData = Cbor.decodeFull(this.hexToByteArray(), config = PLUTUS_DATA_DECODER_CONFIG).toPlutusData(this)
 
 /**
  * Read on-chain data back into PlutusData for monitoring addresses.
  */
-fun CborObject.toPlutusData(cborHex: String? = null): PlutusData {
+fun CborDataItem.toPlutusData(cborHex: String? = null): PlutusData {
     val fields = this
     return PlutusData
         .newBuilder()
@@ -31,27 +35,23 @@ fun CborObject.toPlutusData(cborHex: String? = null): PlutusData {
             cborHex?.let {
                 this.cborHex = it
             }
-            if (fields.tag != CborTag.UNTAGGED) {
+            fields.tag?.let { tag ->
+                val tagNum = tag.tagNumber.toInt()
                 constr =
-                    if (fields.tag >= 128) {
-                        fields.tag - 1273
+                    if (tagNum >= 128) {
+                        tagNum - 1273
                     } else {
-                        fields.tag - 121
+                        tagNum - 121
                     }
             }
 
             when (fields) {
                 is CborInteger -> {
-                    int = fields.longValue()
+                    int = fields.longValueExact()
                 }
 
                 is CborByteString -> {
-                    bytes =
-                        fields
-                            .byteArrayValue()
-                            .takeUnless { it.isEmpty() }
-                            ?.get(0)
-                            ?.toByteString() ?: ByteString.EMPTY
+                    bytes = fields.toByteArray().toByteString()
                 }
 
                 is CborArray -> {
@@ -71,7 +71,7 @@ fun CborObject.toPlutusData(cborHex: String? = null): PlutusData {
                             .newBuilder()
                             .apply {
                                 addAllMapItem(
-                                    fields.mapValue().map { (k, v) ->
+                                    fields.entries.map { (k, v) ->
                                         PlutusDataMapItem
                                             .newBuilder()
                                             .apply {
@@ -86,7 +86,7 @@ fun CborObject.toPlutusData(cborHex: String? = null): PlutusData {
                 else -> {
                     throw IllegalArgumentException(
                         "plutus_data fields must be int, bytes, array, or map!: ${
-                            fields.toCborByteArray().toHexString()
+                            Cbor.encodeToByteArray(fields).toHexString()
                         }, type: ${fields.javaClass.name}, cborHex: $cborHex"
                     )
                 }
@@ -97,64 +97,65 @@ fun CborObject.toPlutusData(cborHex: String? = null): PlutusData {
 /**
  * Convert PlutusData into cbor for including in a transaction.
  */
-fun PlutusData.toCborObject(): CborObject {
+fun PlutusData.toCborObject(): CborDataItem {
     // cbor hex is already defined. Just return that.
     if (this.hasCborHex() && cborHex.isNotBlank()) {
-        return CborObject.createFromCborByteArray(cborHex.hexToByteArray())
+        return Cbor.decodeFull(cborHex.hexToByteArray(), config = PLUTUS_DATA_DECODER_CONFIG)
     }
 
     // define the correct cborTag
-    val cborTag =
+    val cborTag: CborTag? =
         if (this.hasConstr()) {
-            if (constr >= 7) {
-                constr + 1273
-            } else {
-                constr + 121
-            }
+            val tagValue =
+                if (constr >= 7) {
+                    constr + 1273L
+                } else {
+                    constr + 121L
+                }
+            CborTag(tagValue)
         } else {
-            CborTag.UNTAGGED
+            null
         }
 
     // build the stuff from objects
     return when (this.plutusDataWrapperCase) {
         PlutusData.PlutusDataWrapperCase.MAP -> {
-            CborMap.create(
-                this.map.mapItemList.associate { plutusDataMapItem ->
-                    Pair(
-                        plutusDataMapItem.mapItemKey.toCborObject(),
-                        plutusDataMapItem.mapItemValue.toCborObject(),
-                    )
-                },
-                cborTag
-            )
+            val entries = LinkedHashMap<CborDataItem, CborDataItem>(this.map.mapItemCount)
+            this.map.mapItemList.forEach { plutusDataMapItem ->
+                entries[plutusDataMapItem.mapItemKey.toCborObject()] =
+                    plutusDataMapItem.mapItemValue.toCborObject()
+            }
+            CborMap(entries, cborTag)
         }
 
         PlutusData.PlutusDataWrapperCase.LIST -> {
-            CborArray.create(list.listItemList.map { it.toCborObject() }, cborTag)
+            CborArray(
+                list.listItemList.map { it.toCborObject() }.toMutableList(),
+                cborTag,
+            )
         }
 
         PlutusData.PlutusDataWrapperCase.INT -> {
-            CborInteger.create(int, cborTag)
+            CborInteger(int, cborTag)
         }
 
         PlutusData.PlutusDataWrapperCase.BYTES -> {
-            if (bytes.size() > 64) {
+            val rawBytes = bytes.toByteArray()
+            if (rawBytes.size > 64) {
                 val chunks =
-                    bytes
-                        .toByteArray()
+                    rawBytes
                         .asList()
                         .chunked(64)
-                        .map { chunk ->
-                            chunk.toByteArray()
-                        }.toTypedArray()
-                CborByteString.wrap(chunks, cborTag, true, null)
-            } else {
-                CborByteString.create(
-                    bytes.toByteArray(),
-                    0,
-                    bytes.size(),
-                    cborTag
+                        .map { chunk -> CborByteString(chunk.toByteArray()) }
+                        .toMutableList()
+                CborByteString(
+                    tag = cborTag,
+                    chunked = true,
+                    chunks = chunks,
+                    preserveChunkedFraming = true,
                 )
+            } else {
+                CborByteString(rawBytes, cborTag)
             }
         }
 
@@ -163,6 +164,11 @@ fun PlutusData.toCborObject(): CborObject {
         }
     }
 }
+
+/**
+ * Encode PlutusData directly to CBOR bytes.
+ */
+fun PlutusData.toCborByteArray(): ByteArray = Cbor.encodeToByteArray(toCborObject())
 
 fun String.toPlutusData(): PlutusData = plutusData { bytes = this@toPlutusData.toByteStringUtf8() }
 

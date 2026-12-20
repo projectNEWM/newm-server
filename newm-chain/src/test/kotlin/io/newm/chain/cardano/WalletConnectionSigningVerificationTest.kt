@@ -5,11 +5,12 @@ import com.google.protobuf.ByteString
 import io.mockk.mockk
 import io.newm.chain.database.repository.LedgerRepository
 import io.newm.chain.grpc.NewmChainService
-import io.newm.chain.grpc.TxSubmitClientPool
 import io.newm.chain.grpc.submitTransactionRequest
 import io.newm.chain.grpc.verifySignDataRequest
 import io.newm.chain.ledger.SubmittedTransactionCache
-import io.newm.kogmios.protocols.model.Block
+import io.newm.chain.util.client.LedgerQueryClient
+import io.newm.chain.util.client.TxSubmissionClient
+import io.newm.chain.util.model.DecodedBlock
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
@@ -34,9 +35,10 @@ class WalletConnectionSigningVerificationTest {
                         // inject mocks
                         single<Logger> { LoggerFactory.getLogger("SignDataVerificationTest") }
                         single { mockk<LedgerRepository>(relaxed = true) }
-                        single { mockk<TxSubmitClientPool>(relaxed = true) }
+                        single { mockk<TxSubmissionClient>(relaxed = true) }
+                        single { mockk<LedgerQueryClient>(relaxed = true) }
                         single { mockk<SubmittedTransactionCache>(relaxed = true) }
-                        single(qualifier = named("confirmedBlockFlow")) { mockk<MutableSharedFlow<Block>>(relaxed = true) }
+                        single(qualifier = named("confirmedBlockFlow")) { mockk<MutableSharedFlow<DecodedBlock>>(relaxed = true) }
                     }
                 )
             }

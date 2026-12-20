@@ -1,8 +1,9 @@
 package io.newm.server.features.song.repo
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborInteger
 import io.github.oshai.kotlinlogging.KotlinLogging
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborInteger
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
@@ -800,9 +801,8 @@ internal class SongRepositoryImpl(
         return MintPaymentResponse(
             // Legacy MintPaymentResponse fields
             cborHex =
-                CborInteger
-                    .create(mintCostLovelace + dspPriceLovelace.toLong() + changeAmountLovelace)
-                    .toCborByteArray()
+                Cbor
+                    .encodeToByteArray(CborInteger(mintCostLovelace + dspPriceLovelace.toLong() + changeAmountLovelace))
                     .toHexString(),
             adaPrice = lovelacePrice.toAdaString(),
             usdPrice = usdPrice.toAdaString(),
@@ -819,9 +819,8 @@ internal class SongRepositoryImpl(
             mintPaymentOptions = listOf(
                 MintPaymentOption(
                     paymentType = PaymentType.ADA,
-                    cborHex = CborInteger
-                        .create(mintCostLovelace + dspPriceLovelace.toLong() + changeAmountLovelace)
-                        .toCborByteArray()
+                    cborHex = Cbor
+                        .encodeToByteArray(CborInteger(mintCostLovelace + dspPriceLovelace.toLong() + changeAmountLovelace))
                         .toHexString(),
                     price = lovelacePrice.toAdaString(),
                     priceUsd = usdPrice.toAdaString(),
@@ -837,25 +836,26 @@ internal class SongRepositoryImpl(
                 ),
                 MintPaymentOption(
                     paymentType = PaymentType.NEWM,
-                    cborHex = CborArray
-                        .create(
-                            listOf(
-                                CborInteger.create(minUtxoLovelace + changeAmountLovelace),
-                                listOf(
-                                    nativeAsset {
-                                        if (cardanoRepository.isMainnet()) {
-                                            policy = NEWM_TOKEN_POLICY
-                                            name = NEWM_TOKEN_NAME
-                                        } else {
-                                            policy = NEWM_TOKEN_POLICY_PREPROD
-                                            name = NEWM_TOKEN_NAME_PREPROD
+                    cborHex = Cbor
+                        .encodeToByteArray(
+                            CborArray(
+                                listOfNotNull(
+                                    CborInteger(minUtxoLovelace + changeAmountLovelace),
+                                    listOf(
+                                        nativeAsset {
+                                            if (cardanoRepository.isMainnet()) {
+                                                policy = NEWM_TOKEN_POLICY
+                                                name = NEWM_TOKEN_NAME
+                                            } else {
+                                                policy = NEWM_TOKEN_POLICY_PREPROD
+                                                name = NEWM_TOKEN_NAME_PREPROD
+                                            }
+                                            amount = newmiesPrice.toString()
                                         }
-                                        amount = newmiesPrice.toString()
-                                    }
-                                ).toNativeAssetCborMap(),
+                                    ).toNativeAssetCborMap(),
+                                ).toMutableList()
                             )
-                        ).toCborByteArray()
-                        .toHexString(),
+                        ).toHexString(),
                     price = newmiesPrice.toAdaString(),
                     priceUsd = newmiesUsdPrice.toAdaString(),
                     dspPrice = dspPriceNewmies.toAdaString(),
@@ -947,9 +947,8 @@ internal class SongRepositoryImpl(
         return MintPaymentResponse(
             // Legacy MintPaymentResponse fields
             cborHex =
-                CborInteger
-                    .create(mintCostLovelace + dspPriceLovelace.toLong() + changeAmountLovelace)
-                    .toCborByteArray()
+                Cbor
+                    .encodeToByteArray(CborInteger(mintCostLovelace + dspPriceLovelace.toLong() + changeAmountLovelace))
                     .toHexString(),
             adaPrice = lovelacePrice.toAdaString(),
             usdPrice = usdPrice.toAdaString(),
@@ -966,9 +965,8 @@ internal class SongRepositoryImpl(
             mintPaymentOptions = listOf(
                 MintPaymentOption(
                     paymentType = PaymentType.ADA,
-                    cborHex = CborInteger
-                        .create(mintCostLovelace + dspPriceLovelace.toLong() + changeAmountLovelace)
-                        .toCborByteArray()
+                    cborHex = Cbor
+                        .encodeToByteArray(CborInteger(mintCostLovelace + dspPriceLovelace.toLong() + changeAmountLovelace))
                         .toHexString(),
                     price = lovelacePrice.toAdaString(),
                     priceUsd = usdPrice.toAdaString(),
@@ -984,25 +982,26 @@ internal class SongRepositoryImpl(
                 ),
                 MintPaymentOption(
                     paymentType = PaymentType.NEWM,
-                    cborHex = CborArray
-                        .create(
-                            listOf(
-                                CborInteger.create(minUtxoLovelace + changeAmountLovelace),
-                                listOf(
-                                    nativeAsset {
-                                        if (cardanoRepository.isMainnet()) {
-                                            policy = NEWM_TOKEN_POLICY
-                                            name = NEWM_TOKEN_NAME
-                                        } else {
-                                            policy = NEWM_TOKEN_POLICY_PREPROD
-                                            name = NEWM_TOKEN_NAME_PREPROD
+                    cborHex = Cbor
+                        .encodeToByteArray(
+                            CborArray(
+                                listOfNotNull(
+                                    CborInteger(minUtxoLovelace + changeAmountLovelace),
+                                    listOf(
+                                        nativeAsset {
+                                            if (cardanoRepository.isMainnet()) {
+                                                policy = NEWM_TOKEN_POLICY
+                                                name = NEWM_TOKEN_NAME
+                                            } else {
+                                                policy = NEWM_TOKEN_POLICY_PREPROD
+                                                name = NEWM_TOKEN_NAME_PREPROD
+                                            }
+                                            amount = newmiesPrice.toString()
                                         }
-                                        amount = newmiesPrice.toString()
-                                    }
-                                ).toNativeAssetCborMap(),
+                                    ).toNativeAssetCborMap(),
+                                ).toMutableList()
                             )
-                        ).toCborByteArray()
-                        .toHexString(),
+                        ).toHexString(),
                     price = newmiesPrice.toAdaString(),
                     priceUsd = newmiesUsdPrice.toAdaString(),
                     dspPrice = dspPriceNewmies.toAdaString(),

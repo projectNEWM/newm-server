@@ -90,7 +90,7 @@ import io.newm.shared.koin.inject
 import io.newm.shared.ktx.isValidHex
 import io.newm.shared.ktx.isValidPassword
 import io.newm.txbuilder.ktx.fingerprint
-import io.newm.txbuilder.ktx.toCborObject
+import io.newm.txbuilder.ktx.toCborByteArray
 import io.newm.txbuilder.ktx.toNativeAssetMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -398,7 +398,7 @@ internal class CardanoRepositoryImpl(
             } catch (e: Throwable) {
                 throw IllegalStateException(
                     "Error parsing oracle feed! for $cacheKey - $policy.$name: ${cachedOracleUtxo ?: failoverOracleUtxo} ${
-                        (cachedOracleUtxo ?: failoverOracleUtxo)?.datumOrNull?.toCborObject()?.toCborByteArray()
+                        (cachedOracleUtxo ?: failoverOracleUtxo)?.datumOrNull?.toCborByteArray()
                             ?.toHexString()
                     }",
                     e

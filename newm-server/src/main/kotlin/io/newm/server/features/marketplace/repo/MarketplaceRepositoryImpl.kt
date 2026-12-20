@@ -1,8 +1,9 @@
 package io.newm.server.features.marketplace.repo
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborInteger
 import com.google.protobuf.kotlin.toByteString
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborInteger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.ApplicationEnvironment
 import io.newm.chain.grpc.MonitorAddressResponse
@@ -198,12 +199,13 @@ internal class MarketplaceRepositoryImpl(
 
         // add 2 extra ADA lovelace to ensure we always return change back and avoid a potential minUtxoNotMet error
         val lovelace = configRepository.getLong(CONFIG_KEY_MARKETPLACE_SALE_LOVELACE) + 2000000L
-        val amount = CborArray.create(
-            listOf(
-                CborInteger.create(lovelace.toBigInteger()),
-                nativeAssets.toNativeAssetCborMap()
+        val amount =
+            CborArray(
+                listOfNotNull(
+                    CborInteger(lovelace.toBigInteger()),
+                    nativeAssets.toNativeAssetCborMap()
+                ).toMutableList()
             )
-        )
 
         val usdPolicyId = configRepository.getString(CONFIG_KEY_MARKETPLACE_USD_POLICY_ID)
         val costPolicyId: String
@@ -234,7 +236,7 @@ internal class MarketplaceRepositoryImpl(
 
         return SaleStartAmountResponse(
             saleId = sale.id.value,
-            amountCborHex = amount.toCborByteArray().toHexString()
+            amountCborHex = Cbor.encodeToByteArray(amount).toHexString()
         )
     }
 
@@ -371,8 +373,8 @@ internal class MarketplaceRepositoryImpl(
 
         // add 2 extra ADA lovelace to ensure we always return change back and avoid a potential minUtxoNotMet error
         val lovelace = configRepository.getLong(CONFIG_KEY_MARKETPLACE_SALE_LOVELACE) + 2000000L
-        val amount = CborInteger.create(lovelace.toBigInteger())
-        return SaleEndAmountResponse(amount.toCborByteArray().toHexString())
+        val amount = CborInteger(lovelace.toBigInteger())
+        return SaleEndAmountResponse(Cbor.encodeToByteArray(amount).toHexString())
     }
 
     override suspend fun generateSaleEndTransaction(request: SaleEndTransactionRequest): SaleEndTransactionResponse {
@@ -535,12 +537,13 @@ internal class MarketplaceRepositoryImpl(
 
         // add 3 extra ADA lovelace to ensure we always return change back and avoid a potential minUtxoNotMet error
         val lovelace = configRepository.getLong(CONFIG_KEY_MARKETPLACE_ORDER_LOVELACE) + 3000000L
-        val amount = CborArray.create(
-            listOf(
-                CborInteger.create(lovelace.toBigInteger()),
-                nativeAssets.toNativeAssetCborMap()
+        val amount =
+            CborArray(
+                listOfNotNull(
+                    CborInteger(lovelace.toBigInteger()),
+                    nativeAssets.toNativeAssetCborMap()
+                ).toMutableList()
             )
-        )
 
         val pendingOrderTimeToLive = configRepository.getLong(CONFIG_KEY_MARKETPLACE_PENDING_ORDER_TTL)
         val order = transaction {
@@ -559,7 +562,7 @@ internal class MarketplaceRepositoryImpl(
 
         return OrderAmountResponse(
             orderId = order.id.value,
-            amountCborHex = amount.toCborByteArray().toHexString()
+            amountCborHex = Cbor.encodeToByteArray(amount).toHexString()
         )
     }
 

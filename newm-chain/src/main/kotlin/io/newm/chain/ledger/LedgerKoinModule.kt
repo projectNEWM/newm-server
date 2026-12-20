@@ -1,6 +1,6 @@
 package io.newm.chain.ledger
 
-import io.newm.kogmios.protocols.model.Block
+import io.newm.chain.util.model.DecodedBlock
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.koin.core.qualifier.named
@@ -11,7 +11,7 @@ val ledgerKoinModule =
     module {
         single { SubmittedTransactionCacheImpl() } bind SubmittedTransactionCache::class
         single(qualifier = named("confirmedBlockFlow")) {
-            MutableSharedFlow<Block>(
+            MutableSharedFlow<DecodedBlock>(
                 replay = 100,
                 onBufferOverflow = BufferOverflow.DROP_OLDEST
             )

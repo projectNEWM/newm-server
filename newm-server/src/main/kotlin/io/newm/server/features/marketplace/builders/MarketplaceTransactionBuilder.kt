@@ -17,7 +17,7 @@ import io.newm.server.features.cardano.repo.CardanoRepository
 import io.newm.shared.exception.HttpUnprocessableEntityException
 import io.newm.shared.ktx.orZero
 import io.newm.txbuilder.ktx.mergeAmounts
-import io.newm.txbuilder.ktx.toCborObject
+import io.newm.txbuilder.ktx.toCborByteArray
 
 suspend fun CardanoRepository.buildSaleStartTransaction(
     sourceUtxos: List<Utxo>,
@@ -43,7 +43,7 @@ suspend fun CardanoRepository.buildSaleStartTransaction(
                 this.lovelace = lovelace.toString()
                 nativeAssets.add(bundleAsset)
                 nativeAssets.add(pointerAsset)
-                datum = saleDatum.toCborObject().toCborByteArray().toHexString()
+                datum = saleDatum.toCborByteArray().toHexString()
             }
         )
         this.changeAddress = changeAddress
@@ -167,7 +167,7 @@ suspend fun CardanoRepository.buildOrderTransaction(
                 this.address = contractAddress
                 this.lovelace = lovelace.toString()
                 this.nativeAssets.addAll(contractNativeAssets.mergeAmounts())
-                this.datum = queueDatum.toCborObject().toCborByteArray().toHexString()
+                this.datum = queueDatum.toCborByteArray().toHexString()
             }
         )
         this.outputUtxos.add(

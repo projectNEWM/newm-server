@@ -1,12 +1,13 @@
 package io.newm.txbuilder.ktx
 
-import com.google.iot.cbor.CborByteString
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
 import io.newm.chain.grpc.NativeAsset
 import io.newm.chain.grpc.copy
 import io.newm.chain.util.assetFingerprintOf
 import io.newm.chain.util.hexToByteArray
+import technology.westberg.kotlinx.cbor.model.CborByteString
+import technology.westberg.kotlinx.cbor.model.CborDataItem
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
 import java.math.BigInteger
 import java.util.SortedMap
 
@@ -37,18 +38,16 @@ fun List<NativeAsset>.toNativeAssetCborMap(): CborMap? {
     }
     val nativeAssetMap = toSortedNativeAssetMap()
 
-    return CborMap.create(
-        nativeAssetMap.entries.associate { (key, value) ->
-            CborByteString.create(key.hexToByteArray()) to
-                CborMap.create(
-                    value.sortedWithCanonicalCbor().associate { nativeAsset ->
-                        CborByteString.create(
-                            nativeAsset.name.hexToByteArray()
-                        ) to CborInteger.create(nativeAsset.amount.toBigInteger())
-                    }
-                )
+    val entries = LinkedHashMap<CborDataItem, CborDataItem>(nativeAssetMap.size)
+    nativeAssetMap.entries.forEach { (key, value) ->
+        val innerMap = LinkedHashMap<CborDataItem, CborDataItem>(value.size)
+        value.sortedWithCanonicalCbor().forEach { nativeAsset ->
+            innerMap[CborByteString(nativeAsset.name.hexToByteArray())] =
+                CborInteger(nativeAsset.amount.toBigInteger())
         }
-    )
+        entries[CborByteString(key.hexToByteArray())] = CborMap(innerMap)
+    }
+    return CborMap(entries)
 }
 
 /**

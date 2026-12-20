@@ -1,11 +1,11 @@
 package io.newm.chain.database.repository
 
 import com.github.benmanes.caffeine.cache.Caffeine
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborByteString
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
-import com.google.iot.cbor.CborReader
+import technology.westberg.kotlinx.cbor.Cbor
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborByteString
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
 import io.newm.chain.util.config.Config
 import io.newm.chain.database.entity.LedgerAsset
 import io.newm.chain.database.entity.LedgerAssetMetadata
@@ -548,11 +548,11 @@ class LedgerRepositoryImpl : LedgerRepository {
     ) {
         utxoMutex.withLock {
             cleanupExpiredPendingTransactions()
-            val tx = CborReader.createFromByteArray(cborByteArray).readDataItem() as CborArray
-            val txBody = tx.elementAt(0) as CborMap
-            val witnessSet = tx.elementAt(1) as CborMap
+            val tx = Cbor.decodeFull(cborByteArray) as CborArray
+            val txBody = tx[0] as CborMap
+            val witnessSet = tx[1] as CborMap
             // Record TTL (validityEndSlot) if present so we can expire pending UTxOs later
-            (txBody[CborInteger.create(3)] as? CborInteger)?.longValue()?.let { ttl ->
+            (txBody[CborInteger(3L)] as? CborInteger)?.longValueExact()?.let { ttl ->
                 pendingTxValidityEndSlots[transactionId] = ttl
             }
             val utxosInArray = txBody[TX_SPENT_UTXOS_INDEX] as CborArray
@@ -561,8 +561,8 @@ class LedgerRepositoryImpl : LedgerRepository {
                 var ix = 0L
                 (utxo as CborArray).forEach { utxoElement ->
                     when (utxoElement) {
-                        is CborByteString -> hash = utxoElement.byteArrayValue().toHexString()
-                        else -> ix = (utxoElement as CborInteger).longValue()
+                        is CborByteString -> hash = utxoElement.toByteArray().toHexString()
+                        else -> ix = (utxoElement as CborInteger).longValueExact()
                     }
                 }
                 // Mark this utxo as spent even though it's not in a block yet.
@@ -595,27 +595,27 @@ class LedgerRepositoryImpl : LedgerRepository {
                                 },
                                 txOutput.elementToByteArray(0)
                             )
-                        when (val assetsOutput = txOutput.elementAt(1)) {
+                        when (val assetsOutput = txOutput[1]) {
                             is CborInteger -> {
-                                lovelace = assetsOutput.bigIntegerValue()
+                                lovelace = assetsOutput.value
                             }
 
                             is CborArray -> {
                                 assetsOutput.forEach { subItem ->
                                     when (subItem) {
                                         is CborInteger -> {
-                                            lovelace = subItem.bigIntegerValue()
+                                            lovelace = subItem.value
                                         }
 
                                         is CborMap -> {
-                                            subItem.keySet().forEach { policyId ->
+                                            subItem.keys.forEach { policyId ->
                                                 val policy =
-                                                    (policyId as CborByteString).byteArrayValue().toHexString()
+                                                    (policyId as CborByteString).toByteArray().toHexString()
                                                 val token = subItem[policyId] as CborMap
-                                                token.keySet().forEach { tokenName ->
+                                                token.keys.forEach { tokenName ->
                                                     val name =
-                                                        (tokenName as CborByteString).byteArrayValue().toHexString()
-                                                    val amount = (token[tokenName] as CborInteger).bigIntegerValue()
+                                                        (tokenName as CborByteString).toByteArray().toHexString()
+                                                    val amount = (token[tokenName] as CborInteger).value
                                                     nativeAssets.add(
                                                         NativeAsset(
                                                             policy = policy,
@@ -626,19 +626,23 @@ class LedgerRepositoryImpl : LedgerRepository {
                                                 }
                                             }
                                         }
+
+                                        else -> {}
                                     }
                                 }
                             }
+
+                            else -> {}
                         }
-                        if (txOutput.size() > 2) {
+                        if (txOutput.size > 2) {
                             datumHash = txOutput.elementToByteArray(2).toHexString()
                             isInlineDatum = false
                         }
                     }
 
                     is CborMap -> {
-                        // babbage
-                        val addressBytes = (txOutput[UTXO_ADDRESS_INDEX] as CborByteString).byteArrayValue()[0]
+                        // babbage and later
+                        val addressBytes = (txOutput[UTXO_ADDRESS_INDEX] as CborByteString).toByteArray()
                         address =
                             if (Config.isMainnet) {
                                 Bech32.encode("addr", addressBytes)
@@ -647,25 +651,25 @@ class LedgerRepositoryImpl : LedgerRepository {
                             }
                         when (val amountCborObject = txOutput[UTXO_AMOUNT_INDEX]) {
                             is CborInteger -> {
-                                lovelace = amountCborObject.bigIntegerValue()
+                                lovelace = amountCborObject.value
                             }
 
                             is CborArray -> {
                                 amountCborObject.forEach { amountItemCborObject ->
                                     when (amountItemCborObject) {
                                         is CborInteger -> {
-                                            lovelace = amountItemCborObject.bigIntegerValue()
+                                            lovelace = amountItemCborObject.value
                                         }
 
                                         is CborMap -> {
-                                            amountItemCborObject.keySet().forEach { policyId ->
+                                            amountItemCborObject.keys.forEach { policyId ->
                                                 val policy =
-                                                    (policyId as CborByteString).byteArrayValue().toHexString()
+                                                    (policyId as CborByteString).toByteArray().toHexString()
                                                 val token = amountItemCborObject[policyId] as CborMap
-                                                token.keySet().forEach { tokenName ->
+                                                token.keys.forEach { tokenName ->
                                                     val name =
-                                                        (tokenName as CborByteString).byteArrayValue().toHexString()
-                                                    val amount = (token[tokenName] as CborInteger).bigIntegerValue()
+                                                        (tokenName as CborByteString).toByteArray().toHexString()
+                                                    val amount = (token[tokenName] as CborInteger).value
                                                     nativeAssets.add(
                                                         NativeAsset(
                                                             policy = policy,
@@ -676,9 +680,13 @@ class LedgerRepositoryImpl : LedgerRepository {
                                                 }
                                             }
                                         }
+
+                                        else -> {}
                                     }
                                 }
                             }
+
+                            else -> {}
                         }
                         (txOutput[UTXO_DATUM_INDEX] as? CborArray)?.let { datumHashArray ->
                             when (datumHashArray.elementToInt(0)) {
@@ -688,9 +696,8 @@ class LedgerRepositoryImpl : LedgerRepository {
                                     datum =
                                         (witnessSet[TX_WITNESS_DATUM_INDEX] as? CborArray)
                                             ?.firstOrNull { datumItem ->
-                                                Blake2b.hash256(datumItem.toCborByteArray()).toHexString() == datumHash
-                                            }?.toCborByteArray()
-                                            ?.toHexString()
+                                                Blake2b.hash256(Cbor.encodeToByteArray(datumItem)).toHexString() == datumHash
+                                            }?.let { Cbor.encodeToByteArray(it).toHexString() }
                                     isInlineDatum = false
                                 }
 
@@ -708,7 +715,7 @@ class LedgerRepositoryImpl : LedgerRepository {
                             }
                         }
                         (txOutput[UTXO_SCRIPT_REF_INDEX] as? CborByteString)?.let { scriptRefCborObject ->
-                            scriptRef = scriptRefCborObject.byteArrayValue().toHexString()
+                            scriptRef = scriptRefCborObject.toByteArray().toHexString()
                         }
                     }
 

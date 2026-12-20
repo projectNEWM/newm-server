@@ -10,8 +10,8 @@ import io.newm.chain.database.table.PaymentStakeAddressTable
 import io.newm.chain.util.Blake2b
 import io.newm.chain.util.hexToByteArray
 import io.newm.chain.util.toHexString
-import io.newm.kogmios.protocols.model.PointDetail
-import io.newm.kogmios.protocols.model.Tip
+import io.newm.chain.util.model.ChainPoint
+import io.newm.chain.util.model.ChainTip
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory
 class ChainRepositoryImpl : ChainRepository {
     private val log: Logger by lazy { LoggerFactory.getLogger("ChainRepository") }
 
-    override fun getFindIntersectPairs(): List<PointDetail> =
+    override fun getFindIntersectPairs(): List<ChainPoint> =
         transaction {
             ChainTable
                 .select(
@@ -43,14 +43,14 @@ class ChainRepositoryImpl : ChainRepository {
                     // all powers of 2 including 0th element 0, 2, 4, 8, 16, 32
                     (index == 0) || ((index > 1) && (index and (index - 1) == 0))
                 }.map { row ->
-                    PointDetail(
+                    ChainPoint(
                         slot = row[ChainTable.slotNumber],
-                        id = row[ChainTable.hash],
+                        hash = row[ChainTable.hash],
                     )
                 }
         }
 
-    override fun getPointAfterSlot(slot: Long): PointDetail? =
+    override fun getPointAfterSlot(slot: Long): ChainPoint? =
         transaction {
             ChainTable
                 .select(
@@ -61,14 +61,14 @@ class ChainRepositoryImpl : ChainRepository {
                 .limit(1)
                 .firstOrNull()
                 ?.let { row ->
-                    PointDetail(
+                    ChainPoint(
                         slot = row[ChainTable.slotNumber],
-                        id = row[ChainTable.hash],
+                        hash = row[ChainTable.hash],
                     )
                 }
         }
 
-    override fun getTip(): PointDetail? =
+    override fun getTip(): ChainPoint? =
         transaction {
             ChainTable
                 .select(
@@ -78,14 +78,14 @@ class ChainRepositoryImpl : ChainRepository {
                 .limit(1)
                 .firstOrNull()
                 ?.let { row ->
-                    PointDetail(
+                    ChainPoint(
                         slot = row[ChainTable.slotNumber],
-                        id = row[ChainTable.hash]
+                        hash = row[ChainTable.hash]
                     )
                 }
         }
 
-    override fun getTipInfo(): Tip? =
+    override fun getTipInfo(): ChainTip? =
         transaction {
             ChainTable
                 .select(
@@ -96,10 +96,10 @@ class ChainRepositoryImpl : ChainRepository {
                 .limit(1)
                 .firstOrNull()
                 ?.let { row ->
-                    Tip(
+                    ChainTip(
                         slot = row[ChainTable.slotNumber],
                         height = row[ChainTable.blockNumber],
-                        id = row[ChainTable.hash]
+                        hash = row[ChainTable.hash]
                     )
                 }
         }
@@ -279,7 +279,7 @@ class ChainRepositoryImpl : ChainRepository {
             }
         }
 
-    override fun getFindIntersectPairsAddressChain(address: String): List<PointDetail> =
+    override fun getFindIntersectPairsAddressChain(address: String): List<ChainPoint> =
         transaction {
             MonitoredAddressChainTable
                 .select(
@@ -292,9 +292,9 @@ class ChainRepositoryImpl : ChainRepository {
                     // all powers of 2 including 0th element 0, 2, 4, 8, 16, 32
                     (index == 0) || ((index > 1) && (index and (index - 1) == 0))
                 }.map { row ->
-                    PointDetail(
+                    ChainPoint(
                         slot = row[MonitoredAddressChainTable.slot],
-                        id = row[MonitoredAddressChainTable.hash],
+                        hash = row[MonitoredAddressChainTable.hash],
                     )
                 }
         }

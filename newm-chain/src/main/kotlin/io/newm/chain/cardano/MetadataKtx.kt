@@ -7,13 +7,12 @@ import io.newm.chain.grpc.LedgerAssetMetadataItem
 import io.newm.chain.grpc.PlutusData
 import io.newm.chain.grpc.ledgerAssetMetadataItem
 import io.newm.chain.util.hexToByteArray
-import io.newm.chain.util.toB64String
-import io.newm.kogmios.protocols.model.MetadataBytes
-import io.newm.kogmios.protocols.model.MetadataInteger
-import io.newm.kogmios.protocols.model.MetadataList
-import io.newm.kogmios.protocols.model.MetadataMap
-import io.newm.kogmios.protocols.model.MetadataString
-import io.newm.kogmios.protocols.model.MetadataValue
+import io.newm.chain.util.model.ChainMetadata
+import io.newm.chain.util.model.ChainMetadataBytes
+import io.newm.chain.util.model.ChainMetadataInteger
+import io.newm.chain.util.model.ChainMetadataList
+import io.newm.chain.util.model.ChainMetadataMap
+import io.newm.chain.util.model.ChainMetadataString
 
 private const val NULL_BYTE = 0x00.toByte()
 
@@ -22,66 +21,66 @@ fun ByteString.isValidDbUtf8(): Boolean = isValidUtf8 && !contains(NULL_BYTE)
 fun PlutusData.toMetadataMap(
     policy: String,
     nameHex: String
-): MetadataMap {
+): ChainMetadataMap {
     val cip68PlutusData = this
-    return MetadataMap().apply {
-        this[MetadataString(policy)] =
-            MetadataMap().apply {
-                val nameKey =
-                    if (nameHex.hexToByteArray().toByteString().isValidDbUtf8()) {
-                        MetadataString(String(nameHex.hexToByteArray()))
-                    } else {
-                        MetadataBytes(nameHex.hexToByteArray().toB64String())
+    val nameBytes = nameHex.hexToByteArray()
+    val nameKey: ChainMetadata =
+        if (nameBytes.toByteString().isValidDbUtf8()) {
+            ChainMetadataString(String(nameBytes))
+        } else {
+            ChainMetadataBytes(nameBytes)
+        }
+    val innerEntries = LinkedHashMap<ChainMetadata, ChainMetadata>()
+    if (cip68PlutusData.hasList()) {
+        cip68PlutusData.list.listItemList?.firstOrNull()?.let { plutusMetadata ->
+            if (plutusMetadata.hasMap()) {
+                plutusMetadata.map.mapItemList.forEach { plutusDataMapItem ->
+                    val key: ChainMetadata = plutusDataMapItem.mapItemKey.toMetadataValue()
+                    if (key is ChainMetadataString) {
+                        val value: ChainMetadata = plutusDataMapItem.mapItemValue.toMetadataValue()
+                        innerEntries[key] = value
                     }
-                this[nameKey] =
-                    MetadataMap().apply {
-                        if (cip68PlutusData.hasList()) {
-                            cip68PlutusData.list.listItemList?.firstOrNull()?.let { plutusMetadata ->
-                                if (plutusMetadata.hasMap()) {
-                                    plutusMetadata.map.mapItemList.forEach { plutusDataMapItem ->
-                                        val key: MetadataValue = plutusDataMapItem.mapItemKey.toMetadataValue()
-                                        if (key is MetadataString) {
-                                            val value: MetadataValue = plutusDataMapItem.mapItemValue.toMetadataValue()
-                                            this[key] = value
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-            }
-    }
-}
-
-fun PlutusData.toMetadataValue(): MetadataValue =
-    when (plutusDataWrapperCase) {
-        PlutusData.PlutusDataWrapperCase.MAP -> {
-            MetadataMap().apply {
-                map.mapItemList.forEach { plutusDataMapItem ->
-                    val key = plutusDataMapItem.mapItemKey.toMetadataValue()
-                    val value = plutusDataMapItem.mapItemValue.toMetadataValue()
-                    this[key] = value
                 }
             }
+        }
+    }
+    return ChainMetadataMap(
+        mapOf(
+            ChainMetadataString(policy) to
+                ChainMetadataMap(
+                    mapOf(
+                        nameKey to ChainMetadataMap(innerEntries)
+                    )
+                )
+        )
+    )
+}
+
+fun PlutusData.toMetadataValue(): ChainMetadata =
+    when (plutusDataWrapperCase) {
+        PlutusData.PlutusDataWrapperCase.MAP -> {
+            val entries = LinkedHashMap<ChainMetadata, ChainMetadata>()
+            map.mapItemList.forEach { plutusDataMapItem ->
+                val key = plutusDataMapItem.mapItemKey.toMetadataValue()
+                val value = plutusDataMapItem.mapItemValue.toMetadataValue()
+                entries[key] = value
+            }
+            ChainMetadataMap(entries)
         }
 
         PlutusData.PlutusDataWrapperCase.LIST -> {
-            MetadataList().apply {
-                list.listItemList.forEach { plutusDataListItem ->
-                    add(plutusDataListItem.toMetadataValue())
-                }
-            }
+            ChainMetadataList(list.listItemList.map { it.toMetadataValue() })
         }
 
         PlutusData.PlutusDataWrapperCase.INT -> {
-            MetadataInteger(int.toBigInteger())
+            ChainMetadataInteger(int.toBigInteger())
         }
 
         PlutusData.PlutusDataWrapperCase.BYTES -> {
             if (bytes.isValidDbUtf8()) {
-                MetadataString(bytes.toStringUtf8())
+                ChainMetadataString(bytes.toStringUtf8())
             } else {
-                MetadataBytes(bytes.toByteArray().toB64String())
+                ChainMetadataBytes(bytes.toByteArray())
             }
         }
 

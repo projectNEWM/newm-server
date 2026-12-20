@@ -1,28 +1,23 @@
 package io.newm.txbuilder.ktx
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborInteger
-import com.google.iot.cbor.CborMap
-import com.google.iot.cbor.CborObject
-import java.math.BigInteger
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborDataItem
+import technology.westberg.kotlinx.cbor.model.CborInteger
+import technology.westberg.kotlinx.cbor.model.CborMap
 
 /**
- * Convert Kogmios object into a cbor object that can be used as part of the scriptDataHash calculation.
+ * Convert Plutus cost model values into a CBOR map for scriptDataHash calculation.
  */
-fun List<BigInteger>.toCborObject(plutusLanguageKey: PlutusLanguageKey): CborObject =
-    CborMap.create(
-        mapOf(
-            plutusLanguageKey.key to
-                CborArray.create(
-                    this.map { CborInteger.create(it) }
-                )
-        )
-    )
+fun List<Long>.toCborObject(plutusLanguageKey: PlutusLanguageKey): CborDataItem {
+    val map = LinkedHashMap<CborDataItem, CborDataItem>(1)
+    map[plutusLanguageKey.key] = CborArray(this.map { CborInteger(it) }.toMutableList())
+    return CborMap(map)
+}
 
 enum class PlutusLanguageKey(
     val key: CborInteger
 ) {
-    PLUTUSV1(CborInteger.create(0)),
-    PLUTUSV2(CborInteger.create(1)),
-    PLUTUSV3(CborInteger.create(2))
+    PLUTUSV1(CborInteger(0L)),
+    PLUTUSV2(CborInteger(1L)),
+    PLUTUSV3(CborInteger(2L))
 }

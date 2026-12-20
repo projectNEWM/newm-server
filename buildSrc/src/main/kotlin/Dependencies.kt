@@ -271,10 +271,22 @@ object Dependencies {
         const val LOGBACK = "io.sentry:sentry-logback:$VERSION"
     }
 
-    object Newm {
-        private const val VERSION = Versions.KOGMIOS
+    object KotlinxCbor {
+        private const val VERSION = Versions.KOTLINX_CBOR
 
-        const val KOGMIOS = "io.newm:kogmios:$VERSION"
+        const val CBOR = "technology.westberg:kotlinx-cbor:$VERSION"
+        const val CBOR_DSL = "technology.westberg:kotlinx-cbor-dsl:$VERSION"
+        const val CBOR_CARDANO = "technology.westberg:kotlinx-cbor-cardano:$VERSION"
+        const val CBOR_CARDANO_DSL = "technology.westberg:kotlinx-cbor-cardano-dsl:$VERSION"
+    }
+
+    object Netty {
+        private const val VERSION = Versions.NETTY
+
+        const val TRANSPORT_NATIVE_EPOLL_X86_64 = "io.netty:netty-transport-native-epoll:$VERSION:linux-x86_64"
+        const val TRANSPORT_NATIVE_EPOLL_AARCH_64 = "io.netty:netty-transport-native-epoll:$VERSION:linux-aarch_64"
+        const val TRANSPORT_NATIVE_KQUEUE_X86_64 = "io.netty:netty-transport-native-kqueue:$VERSION:osx-x86_64"
+        const val TRANSPORT_NATIVE_KQUEUE_AARCH_64 = "io.netty:netty-transport-native-kqueue:$VERSION:osx-aarch_64"
     }
 
     object Grpc {
@@ -285,6 +297,7 @@ object Dependencies {
         const val GRPC = "io.grpc:protoc-gen-grpc-java:$VERSION"
         const val PROTOBUF = "io.grpc:grpc-protobuf:$VERSION"
         const val NETTY = "io.grpc:grpc-netty:$VERSION"
+        const val INPROCESS = "io.grpc:grpc-inprocess:$VERSION"
     }
 
     object GrpcKotlin {

@@ -1,10 +1,13 @@
 package io.newm.txbuilder.ktx
 
-import com.google.iot.cbor.CborTag
-import io.newm.kogmios.protocols.model.CardanoEra
+import io.newm.chain.util.model.CardanoNetworkEra
+import technology.westberg.kotlinx.cbor.model.CborTag
 
-fun CardanoEra.toSetTag(): Int =
+fun CardanoNetworkEra.toSetTag(): CborTag? =
     when (this) {
-        CardanoEra.CONWAY -> 258
-        else -> CborTag.UNTAGGED
+        CardanoNetworkEra.CONWAY,
+        CardanoNetworkEra.DIJKSTRA,
+        -> CborTag(258L)
+
+        else -> null
     }

@@ -1,7 +1,5 @@
 package io.newm.chain.util
 
-import com.google.iot.cbor.CborArray
-import com.google.iot.cbor.CborByteString
 import io.newm.chain.util.Constants.PAYMENT_ADDRESS_PREFIX_MAINNET
 import io.newm.chain.util.Constants.PAYMENT_ADDRESS_PREFIX_TESTNET
 import io.newm.chain.util.Constants.PAYMENT_STAKE_ADDRESS_KEY_KEY_PREFIX_MAINNET
@@ -9,6 +7,9 @@ import io.newm.chain.util.Constants.PAYMENT_STAKE_ADDRESS_KEY_KEY_PREFIX_TESTNET
 import io.newm.chain.util.Constants.STAKE_ADDRESS_KEY_PREFIX_MAINNET
 import io.newm.chain.util.Constants.STAKE_ADDRESS_KEY_PREFIX_TESTNET
 import org.slf4j.LoggerFactory
+import technology.westberg.kotlinx.cbor.model.CborArray
+import technology.westberg.kotlinx.cbor.model.CborByteString
+import technology.westberg.kotlinx.cbor.model.CborInteger
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.nio.ByteBuffer
@@ -18,17 +19,11 @@ import java.util.HexFormat
 
 private val log by lazy { LoggerFactory.getLogger("CardanoKtx") }
 
-fun CborArray.elementToBigInteger(index: Int): BigInteger {
-    val obj = elementAt(index).toJavaObject()
-    return (obj as? BigInteger) ?: (obj as? Long)?.toBigInteger() ?: (obj as Int).toBigInteger()
-}
+fun CborArray.elementToBigInteger(index: Int): BigInteger = (this[index] as CborInteger).value
 
-fun CborArray.elementToInt(index: Int): Int {
-    val obj = elementAt(index).toJavaObject()
-    return (obj as? Int) ?: (obj as? Long)?.toInt() ?: (obj as BigInteger).toInt()
-}
+fun CborArray.elementToInt(index: Int): Int = (this[index] as CborInteger).intValueExact()
 
-fun CborArray.elementToByteArray(index: Int): ByteArray = (elementAt(index) as CborByteString).byteArrayValue()[0]
+fun CborArray.elementToByteArray(index: Int): ByteArray = (this[index] as CborByteString).toByteArray()
 
 fun CborArray.elementToHexString(index: Int): String = elementToByteArray(index).toHexString()
 

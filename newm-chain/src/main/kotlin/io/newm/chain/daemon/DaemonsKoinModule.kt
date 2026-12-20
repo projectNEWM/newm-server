@@ -13,11 +13,13 @@ fun daemonsKoinModule(monitorAddresses: List<String>) =
                 get(),
                 get(),
                 get(),
+                get(),
+                get(),
                 get(named("confirmedBlockFlow")),
             )
         } bind Daemon::class
 
         monitorAddresses.distinct().forEach { address ->
-            single(named(address)) { MonitorAddressDaemon(get(), get(), get(), address) } bind Daemon::class
+            single(named(address)) { MonitorAddressDaemon(get(), get(), get(), get(), get(), address) } bind Daemon::class
         }
     }

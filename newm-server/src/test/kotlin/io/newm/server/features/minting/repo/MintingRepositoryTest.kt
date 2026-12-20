@@ -31,7 +31,7 @@ import io.newm.server.features.user.model.User
 import io.newm.server.model.FilterCriteria
 import io.newm.server.typealiases.SongId
 import io.newm.shared.ktx.toHexString
-import io.newm.txbuilder.ktx.toCborObject
+import io.newm.txbuilder.ktx.toCborByteArray
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.jdbc.deleteAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -349,7 +349,6 @@ class MintingRepositoryTest : BaseApplicationTests() {
             val plutusDataHex =
                 mintingRepository
                     .buildStreamTokenMetadata(release, song, primaryArtist, collabs)
-                    .toCborObject()
                     .toCborByteArray()
                     .toHexString()
 
