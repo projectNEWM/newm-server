@@ -5,8 +5,9 @@ import com.google.protobuf.ByteString
 import io.grpc.inprocess.InProcessChannelBuilder
 import io.grpc.inprocess.InProcessServerBuilder
 import io.grpc.netty.NettyServerBuilder
+import io.netty.channel.MultiThreadIoEventLoopGroup
 import io.netty.channel.epoll.Epoll
-import io.netty.channel.epoll.EpollEventLoopGroup
+import io.netty.channel.epoll.EpollIoHandler
 import io.netty.channel.epoll.EpollServerDomainSocketChannel
 import io.netty.channel.unix.DomainSocketAddress
 import io.newm.chain.util.Blake2b
@@ -399,8 +400,8 @@ class UtxoRpcClientsTest {
             return@runBlocking
         }
         val socketPath = tempDir.resolve("cardano-node.sock").toAbsolutePath().toString()
-        val bossGroup = EpollEventLoopGroup(1)
-        val workerGroup = EpollEventLoopGroup(1)
+        val bossGroup = MultiThreadIoEventLoopGroup(1, EpollIoHandler.newFactory())
+        val workerGroup = MultiThreadIoEventLoopGroup(1, EpollIoHandler.newFactory())
         val server =
             NettyServerBuilder
                 .forAddress(DomainSocketAddress(socketPath))
