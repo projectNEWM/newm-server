@@ -63,6 +63,7 @@ Migrations are executed automatically on startup by `FlywayPlugin` in `DatabaseI
 - `V12__AlterNativeAssetLogAddressTxLog.kt` — Log table schema updates
 - `V13__CreateMonitoredAddressChain.kt` — `monitored_address_chain`
 - `V14__CleanupIndexes.kt`, `V15__CleanupIndexes.kt` — Index optimizations
+- `V18__AddLedgerUtxosUnspentIndex.kt` — Partial index on `ledger_utxos (ledger_id) WHERE block_spent IS NULL`
 
 ### Adding a New Migration
 1. Create `V{N}__{Description}.kt` in `newm-chain-db/src/main/kotlin/io/newm/chain/database/migration/` extending `BaseJavaMigration`.

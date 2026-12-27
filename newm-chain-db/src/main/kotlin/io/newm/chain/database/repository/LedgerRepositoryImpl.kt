@@ -111,123 +111,107 @@ class LedgerRepositoryImpl : LedgerRepository {
         transaction {
             warnLongQueriesDuration = 1000L
 
-            LedgerUtxosTable
-                .innerJoin(LedgerTable, { ledgerId }, { LedgerTable.id }, { LedgerTable.address eq address })
-                .select(
-                    LedgerTable.address,
-                    LedgerUtxosTable.id,
-                    LedgerUtxosTable.txId,
-                    LedgerUtxosTable.txIx,
-                    LedgerUtxosTable.lovelace,
-                    LedgerUtxosTable.datumHash,
-                    LedgerUtxosTable.datum,
-                    LedgerUtxosTable.isInlineDatum,
-                    LedgerUtxosTable.scriptRef,
-                    LedgerUtxosTable.scriptRefVersion,
-                    LedgerUtxosTable.blockSpent,
-                ).mapNotNull { row ->
-                    if (row[LedgerUtxosTable.blockSpent] == null) {
-                        val ledgerUtxoId = row[LedgerUtxosTable.id].value
+            val utxoRows =
+                LedgerUtxosTable
+                    .innerJoin(LedgerTable, { ledgerId }, { LedgerTable.id }, { LedgerTable.address eq address })
+                    .select(
+                        LedgerTable.address,
+                        LedgerUtxosTable.id,
+                        LedgerUtxosTable.txId,
+                        LedgerUtxosTable.txIx,
+                        LedgerUtxosTable.lovelace,
+                        LedgerUtxosTable.datumHash,
+                        LedgerUtxosTable.datum,
+                        LedgerUtxosTable.isInlineDatum,
+                        LedgerUtxosTable.scriptRef,
+                        LedgerUtxosTable.scriptRefVersion,
+                    ).where {
+                        LedgerUtxosTable.blockSpent.isNull()
+                    }.toList()
 
-                        val nativeAssets =
-                            LedgerUtxoAssetsTable
-                                .innerJoin(
-                                    LedgerAssetsTable,
-                                    { ledgerAssetId },
-                                    { LedgerAssetsTable.id },
-                                    { LedgerUtxoAssetsTable.ledgerUtxoId eq ledgerUtxoId }
-                                ).select(
-                                    LedgerAssetsTable.name,
-                                    LedgerAssetsTable.policy,
-                                    LedgerUtxoAssetsTable.amount
-                                ).map { naRow ->
-                                    NativeAsset(
-                                        policy = naRow[LedgerAssetsTable.policy],
-                                        name = naRow[LedgerAssetsTable.name],
-                                        amount = BigInteger(naRow[LedgerUtxoAssetsTable.amount]),
-                                    )
-                                }
-
-                        Utxo(
-                            address = row[LedgerTable.address],
-                            hash = row[LedgerUtxosTable.txId],
-                            ix = row[LedgerUtxosTable.txIx].toLong(),
-                            lovelace = BigInteger(row[LedgerUtxosTable.lovelace]),
-                            nativeAssets = nativeAssets,
-                            datumHash = row[LedgerUtxosTable.datumHash],
-                            datum = row[LedgerUtxosTable.datum],
-                            isInlineDatum = row[LedgerUtxosTable.isInlineDatum],
-                            scriptRef = row[LedgerUtxosTable.scriptRef],
-                            scriptRefVersion = row[LedgerUtxosTable.scriptRefVersion],
-                        )
-                    } else {
-                        null
-                    }
-                }.toHashSet()
+            hydrateUtxos(utxoRows)
         }
 
     override fun queryUtxosByStakeAddress(address: String): Set<Utxo> =
         transaction {
             warnLongQueriesDuration = 1000L
 
-            LedgerUtxosTable
-                .innerJoin(
-                    LedgerTable,
-                    { ledgerId },
-                    { LedgerTable.id },
-                    { LedgerTable.stakeAddress eq address }
-                ).select(
-                    LedgerTable.address,
-                    LedgerUtxosTable.id,
-                    LedgerUtxosTable.txId,
-                    LedgerUtxosTable.txIx,
-                    LedgerUtxosTable.lovelace,
-                    LedgerUtxosTable.datumHash,
-                    LedgerUtxosTable.datum,
-                    LedgerUtxosTable.isInlineDatum,
-                    LedgerUtxosTable.scriptRef,
-                    LedgerUtxosTable.scriptRefVersion,
-                    LedgerUtxosTable.blockSpent,
-                ).mapNotNull { row ->
-                    if (row[LedgerUtxosTable.blockSpent] == null) {
-                        val ledgerUtxoId = row[LedgerUtxosTable.id].value
+            val utxoRows =
+                LedgerUtxosTable
+                    .innerJoin(
+                        LedgerTable,
+                        { ledgerId },
+                        { LedgerTable.id },
+                        { LedgerTable.stakeAddress eq address }
+                    ).select(
+                        LedgerTable.address,
+                        LedgerUtxosTable.id,
+                        LedgerUtxosTable.txId,
+                        LedgerUtxosTable.txIx,
+                        LedgerUtxosTable.lovelace,
+                        LedgerUtxosTable.datumHash,
+                        LedgerUtxosTable.datum,
+                        LedgerUtxosTable.isInlineDatum,
+                        LedgerUtxosTable.scriptRef,
+                        LedgerUtxosTable.scriptRefVersion,
+                    ).where {
+                        LedgerUtxosTable.blockSpent.isNull()
+                    }.toList()
 
-                        val nativeAssets =
-                            LedgerUtxoAssetsTable
-                                .innerJoin(
-                                    LedgerAssetsTable,
-                                    { ledgerAssetId },
-                                    { LedgerAssetsTable.id },
-                                    { LedgerUtxoAssetsTable.ledgerUtxoId eq ledgerUtxoId }
-                                ).select(
-                                    LedgerAssetsTable.name,
-                                    LedgerAssetsTable.policy,
-                                    LedgerUtxoAssetsTable.amount
-                                ).map { naRow ->
-                                    NativeAsset(
-                                        policy = naRow[LedgerAssetsTable.policy],
-                                        name = naRow[LedgerAssetsTable.name],
-                                        amount = BigInteger(naRow[LedgerUtxoAssetsTable.amount]),
-                                    )
-                                }
-
-                        Utxo(
-                            address = row[LedgerTable.address],
-                            hash = row[LedgerUtxosTable.txId],
-                            ix = row[LedgerUtxosTable.txIx].toLong(),
-                            lovelace = BigInteger(row[LedgerUtxosTable.lovelace]),
-                            nativeAssets = nativeAssets,
-                            datumHash = row[LedgerUtxosTable.datumHash],
-                            datum = row[LedgerUtxosTable.datum],
-                            isInlineDatum = row[LedgerUtxosTable.isInlineDatum],
-                            scriptRef = row[LedgerUtxosTable.scriptRef],
-                            scriptRefVersion = row[LedgerUtxosTable.scriptRefVersion],
-                        )
-                    } else {
-                        null
-                    }
-                }.toHashSet()
+            hydrateUtxos(utxoRows)
         }
+
+    private fun hydrateUtxos(utxoRows: List<ResultRow>): HashSet<Utxo> {
+        if (utxoRows.isEmpty()) {
+            return hashSetOf()
+        }
+
+        val utxoIds = utxoRows.map { row -> row[LedgerUtxosTable.id].value }
+        val nativeAssetsByUtxoId = HashMap<Long, MutableList<NativeAsset>>(utxoIds.size)
+        utxoIds.chunked(1000).forEach { idBatch ->
+            LedgerUtxoAssetsTable
+                .innerJoin(
+                    LedgerAssetsTable,
+                    { ledgerAssetId },
+                    { LedgerAssetsTable.id },
+                ).select(
+                    LedgerUtxoAssetsTable.ledgerUtxoId,
+                    LedgerAssetsTable.name,
+                    LedgerAssetsTable.policy,
+                    LedgerUtxoAssetsTable.amount,
+                ).where {
+                    LedgerUtxoAssetsTable.ledgerUtxoId inList idBatch
+                }.forEach { naRow ->
+                    val ledgerUtxoId = naRow[LedgerUtxoAssetsTable.ledgerUtxoId]
+                    nativeAssetsByUtxoId
+                        .getOrPut(ledgerUtxoId) { mutableListOf() }
+                        .add(
+                            NativeAsset(
+                                policy = naRow[LedgerAssetsTable.policy],
+                                name = naRow[LedgerAssetsTable.name],
+                                amount = BigInteger(naRow[LedgerUtxoAssetsTable.amount]),
+                            )
+                        )
+                }
+        }
+
+        return utxoRows
+            .map { row ->
+                val ledgerUtxoId = row[LedgerUtxosTable.id].value
+                Utxo(
+                    address = row[LedgerTable.address],
+                    hash = row[LedgerUtxosTable.txId],
+                    ix = row[LedgerUtxosTable.txIx].toLong(),
+                    lovelace = BigInteger(row[LedgerUtxosTable.lovelace]),
+                    nativeAssets = nativeAssetsByUtxoId[ledgerUtxoId].orEmpty(),
+                    datumHash = row[LedgerUtxosTable.datumHash],
+                    datum = row[LedgerUtxosTable.datum],
+                    isInlineDatum = row[LedgerUtxosTable.isInlineDatum],
+                    scriptRef = row[LedgerUtxosTable.scriptRef],
+                    scriptRefVersion = row[LedgerUtxosTable.scriptRefVersion],
+                )
+            }.toHashSet()
+    }
 
     override fun queryTransactionInfo(txId: String): TransactionInfo? =
         transaction {
