@@ -21,15 +21,15 @@ import io.newm.chain.util.model.ShelleyGenesisConfig
 import io.newm.chain.util.model.TxEvalRedeemer
 import io.newm.chain.util.model.TxEvalResult
 import io.newm.chain.util.toHexString
-import utxorpc.v1.cardano.Cardano.BigInt
-import utxorpc.v1.cardano.Cardano.EraSummaries
-import utxorpc.v1.cardano.Cardano.Genesis
-import utxorpc.v1.cardano.Cardano.Metadatum
-import utxorpc.v1.cardano.Cardano.PParams
-import utxorpc.v1.cardano.Cardano.RationalNumber as ProtoRationalNumber
-import utxorpc.v1.cardano.Cardano.RedeemerPurpose
-import utxorpc.v1.cardano.Cardano.TxEval
-import utxorpc.v1.sync.Sync.BlockRef
+import com.utxorpc.v1beta.cardano.BigInt
+import com.utxorpc.v1beta.cardano.EraSummaries
+import com.utxorpc.v1beta.cardano.Genesis
+import com.utxorpc.v1beta.cardano.Metadatum
+import com.utxorpc.v1beta.cardano.PParams
+import com.utxorpc.v1beta.cardano.RationalNumber as ProtoRationalNumber
+import com.utxorpc.v1beta.cardano.RedeemerPurpose
+import com.utxorpc.v1beta.cardano.TxEval
+import com.utxorpc.v1beta.sync.BlockRef
 import java.math.BigInteger
 import java.time.Instant
 
@@ -134,10 +134,10 @@ internal object UtxoRpcMappers {
             } else {
                 Instant.EPOCH
             }
-        // In utxorpc cardano.proto, slot_length is uint32 (seconds for Shelley, typically 1).
+        // In utxorpc v1beta cardano.proto (cardano-rpc), slot_length is uint32 in milliseconds (e.g. 1000 for 1s Shelley slots).
         val slotLengthMs =
             if (genesis.slotLength > 0) {
-                genesis.slotLength.toLong() * 1000L
+                genesis.slotLength.toLong()
             } else {
                 1000L
             }
@@ -232,8 +232,6 @@ internal object UtxoRpcMappers {
             RedeemerPurpose.REDEEMER_PURPOSE_VOTE -> "vote"
 
             RedeemerPurpose.REDEEMER_PURPOSE_PROPOSE -> "propose"
-
-            RedeemerPurpose.REDEEMER_PURPOSE_GUARDING -> "guard"
 
             RedeemerPurpose.REDEEMER_PURPOSE_UNSPECIFIED,
             RedeemerPurpose.UNRECOGNIZED,

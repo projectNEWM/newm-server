@@ -5,10 +5,10 @@ import io.grpc.Channel
 import io.newm.chain.util.client.TxSubmissionClient
 import io.newm.chain.util.model.TxEvalResult
 import io.newm.chain.util.toHexString
-import utxorpc.v1.submit.SubmitServiceGrpcKt
-import utxorpc.v1.submit.anyChainTx
-import utxorpc.v1.submit.evalTxRequest
-import utxorpc.v1.submit.submitTxRequest
+import com.utxorpc.v1beta.submit.SubmitServiceGrpcKt
+import com.utxorpc.v1beta.submit.anyChainTx
+import com.utxorpc.v1beta.submit.evalTxRequest
+import com.utxorpc.v1beta.submit.submitTxRequest
 
 class UtxoRpcTxSubmissionClient(
     channel: Channel,

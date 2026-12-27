@@ -27,55 +27,54 @@ import technology.westberg.kotlinx.cbor.Cbor
 import technology.westberg.kotlinx.cbor.dsl.cborArray
 import technology.westberg.kotlinx.cbor.dsl.cborMap
 import technology.westberg.kotlinx.cbor.model.CborTag
-import utxorpc.v1.cardano.Cardano.RedeemerPurpose
-import utxorpc.v1.cardano.bigInt
-import utxorpc.v1.cardano.block
-import utxorpc.v1.cardano.blockBody
-import utxorpc.v1.cardano.blockHeader
-import utxorpc.v1.cardano.costModel
-import utxorpc.v1.cardano.costModels
-import utxorpc.v1.cardano.eraBoundary
-import utxorpc.v1.cardano.eraSummaries
-import utxorpc.v1.cardano.eraSummary
-import utxorpc.v1.cardano.exPrices
-import utxorpc.v1.cardano.exUnits
-import utxorpc.v1.cardano.genesis
-import utxorpc.v1.cardano.pParams
-import utxorpc.v1.cardano.rationalNumber
-import utxorpc.v1.cardano.redeemer
-import utxorpc.v1.cardano.tx
-import utxorpc.v1.cardano.txCommon
-import utxorpc.v1.cardano.txEval
-import utxorpc.v1.cardano.txInput
-import utxorpc.v1.cardano.txOutput
-import utxorpc.v1.query.Query.ReadEraSummaryRequest
-import utxorpc.v1.query.Query.ReadEraSummaryResponse
-import utxorpc.v1.query.Query.ReadGenesisRequest
-import utxorpc.v1.query.Query.ReadGenesisResponse
-import utxorpc.v1.query.Query.ReadParamsRequest
-import utxorpc.v1.query.Query.ReadParamsResponse
-import utxorpc.v1.query.QueryServiceGrpcKt
-import utxorpc.v1.query.anyChainParams
-import utxorpc.v1.query.readEraSummaryResponse
-import utxorpc.v1.query.readGenesisResponse
-import utxorpc.v1.query.readParamsResponse
-import utxorpc.v1.submit.Submit.EvalTxRequest
-import utxorpc.v1.submit.Submit.EvalTxResponse
-import utxorpc.v1.submit.Submit.SubmitTxRequest
-import utxorpc.v1.submit.Submit.SubmitTxResponse
-import utxorpc.v1.submit.SubmitServiceGrpcKt
-import utxorpc.v1.submit.anyChainEval
-import utxorpc.v1.submit.evalTxResponse
-import utxorpc.v1.submit.submitTxResponse
-import utxorpc.v1.sync.Sync.FollowTipRequest
-import utxorpc.v1.sync.Sync.FollowTipResponse
-import utxorpc.v1.sync.Sync.ReadTipRequest
-import utxorpc.v1.sync.Sync.ReadTipResponse
-import utxorpc.v1.sync.SyncServiceGrpcKt
-import utxorpc.v1.sync.anyChainBlock
-import utxorpc.v1.sync.blockRef
-import utxorpc.v1.sync.followTipResponse
-import utxorpc.v1.sync.readTipResponse
+import com.utxorpc.v1beta.cardano.RedeemerPurpose
+import com.utxorpc.v1beta.cardano.bigInt
+import com.utxorpc.v1beta.cardano.block
+import com.utxorpc.v1beta.cardano.blockBody
+import com.utxorpc.v1beta.cardano.blockHeader
+import com.utxorpc.v1beta.cardano.costModel
+import com.utxorpc.v1beta.cardano.costModels
+import com.utxorpc.v1beta.cardano.eraBoundary
+import com.utxorpc.v1beta.cardano.eraSummaries
+import com.utxorpc.v1beta.cardano.eraSummary
+import com.utxorpc.v1beta.cardano.exPrices
+import com.utxorpc.v1beta.cardano.exUnits
+import com.utxorpc.v1beta.cardano.genesis
+import com.utxorpc.v1beta.cardano.pParams
+import com.utxorpc.v1beta.cardano.rationalNumber
+import com.utxorpc.v1beta.cardano.redeemer
+import com.utxorpc.v1beta.cardano.tx
+import com.utxorpc.v1beta.cardano.txEval
+import com.utxorpc.v1beta.cardano.txInput
+import com.utxorpc.v1beta.cardano.txOutput
+import com.utxorpc.v1beta.query.QueryServiceGrpcKt
+import com.utxorpc.v1beta.query.ReadEraSummaryRequest
+import com.utxorpc.v1beta.query.ReadEraSummaryResponse
+import com.utxorpc.v1beta.query.ReadGenesisRequest
+import com.utxorpc.v1beta.query.ReadGenesisResponse
+import com.utxorpc.v1beta.query.ReadParamsRequest
+import com.utxorpc.v1beta.query.ReadParamsResponse
+import com.utxorpc.v1beta.query.anyChainParams
+import com.utxorpc.v1beta.query.readEraSummaryResponse
+import com.utxorpc.v1beta.query.readGenesisResponse
+import com.utxorpc.v1beta.query.readParamsResponse
+import com.utxorpc.v1beta.submit.EvalTxRequest
+import com.utxorpc.v1beta.submit.EvalTxResponse
+import com.utxorpc.v1beta.submit.SubmitServiceGrpcKt
+import com.utxorpc.v1beta.submit.SubmitTxRequest
+import com.utxorpc.v1beta.submit.SubmitTxResponse
+import com.utxorpc.v1beta.submit.anyChainEval
+import com.utxorpc.v1beta.submit.evalTxResponse
+import com.utxorpc.v1beta.submit.submitTxResponse
+import com.utxorpc.v1beta.sync.FollowTipRequest
+import com.utxorpc.v1beta.sync.FollowTipResponse
+import com.utxorpc.v1beta.sync.ReadTipRequest
+import com.utxorpc.v1beta.sync.ReadTipResponse
+import com.utxorpc.v1beta.sync.SyncServiceGrpcKt
+import com.utxorpc.v1beta.sync.anyChainBlock
+import com.utxorpc.v1beta.sync.blockRef
+import com.utxorpc.v1beta.sync.followTipResponse
+import com.utxorpc.v1beta.sync.readTipResponse
 import java.math.BigInteger
 import java.net.ServerSocket
 import java.nio.file.Path
@@ -141,7 +140,7 @@ class UtxoRpcClientsTest {
                         genesis {
                             networkMagic = 1
                             epochLength = 432000
-                            slotLength = 1
+                            slotLength = 1000
                             securityParam = 2160
                             systemStart = "2022-06-01T00:00:00Z"
                             activeSlotsCoeff =
@@ -250,22 +249,19 @@ class UtxoRpcClientsTest {
                                             blockBody {
                                                 tx.add(
                                                     tx {
-                                                        common =
-                                                            txCommon {
-                                                                hash = ByteString.copyFrom(txHash)
-                                                                inputs.add(
-                                                                    txInput {
-                                                                        this.txHash = ByteString.copyFrom("44".repeat(32).hexToByteArray())
-                                                                        outputIndex = 0
-                                                                    }
-                                                                )
-                                                                outputs.add(
-                                                                    txOutput {
-                                                                        address = ByteString.copyFrom(addrBytes)
-                                                                        coin = bigInt { int = 5000000L }
-                                                                    }
-                                                                )
+                                                        hash = ByteString.copyFrom(txHash)
+                                                        inputs.add(
+                                                            txInput {
+                                                                this.txHash = ByteString.copyFrom("44".repeat(32).hexToByteArray())
+                                                                outputIndex = 0
                                                             }
+                                                        )
+                                                        outputs.add(
+                                                            txOutput {
+                                                                address = ByteString.copyFrom(addrBytes)
+                                                                coin = bigInt { int = 5000000L }
+                                                            }
+                                                        )
                                                         fee = bigInt { int = 170000L }
                                                         successful = true
                                                     }
