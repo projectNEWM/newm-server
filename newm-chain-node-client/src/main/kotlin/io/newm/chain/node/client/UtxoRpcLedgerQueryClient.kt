@@ -6,12 +6,12 @@ import io.newm.chain.util.model.ChainTip
 import io.newm.chain.util.model.EraSummary
 import io.newm.chain.util.model.ProtocolParams
 import io.newm.chain.util.model.ShelleyGenesisConfig
-import utxorpc.v1.query.QueryServiceGrpcKt
-import utxorpc.v1.query.readEraSummaryRequest
-import utxorpc.v1.query.readGenesisRequest
-import utxorpc.v1.query.readParamsRequest
-import utxorpc.v1.sync.SyncServiceGrpcKt
-import utxorpc.v1.sync.readTipRequest
+import com.utxorpc.v1beta.query.QueryServiceGrpcKt
+import com.utxorpc.v1beta.query.readEraSummaryRequest
+import com.utxorpc.v1beta.query.readGenesisRequest
+import com.utxorpc.v1beta.query.readParamsRequest
+import com.utxorpc.v1beta.sync.SyncServiceGrpcKt
+import com.utxorpc.v1beta.sync.readTipRequest
 
 class UtxoRpcLedgerQueryClient(
     channel: Channel,

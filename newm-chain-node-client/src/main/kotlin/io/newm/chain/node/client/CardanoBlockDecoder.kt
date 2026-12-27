@@ -31,13 +31,13 @@ import technology.westberg.kotlinx.cbor.model.CborDataItem
 import technology.westberg.kotlinx.cbor.model.CborInteger
 import technology.westberg.kotlinx.cbor.model.CborMap
 import technology.westberg.kotlinx.cbor.model.CborTextString
-import utxorpc.v1.cardano.Cardano.Block
-import utxorpc.v1.cardano.Cardano.BlockHeader
-import utxorpc.v1.cardano.Cardano.Datum
-import utxorpc.v1.cardano.Cardano.Script
-import utxorpc.v1.cardano.Cardano.Tx
-import utxorpc.v1.cardano.Cardano.TxOutput
-import utxorpc.v1.sync.Sync.AnyChainBlock
+import com.utxorpc.v1beta.cardano.Block
+import com.utxorpc.v1beta.cardano.BlockHeader
+import com.utxorpc.v1beta.cardano.Datum
+import com.utxorpc.v1beta.cardano.Script
+import com.utxorpc.v1beta.cardano.Tx
+import com.utxorpc.v1beta.cardano.TxOutput
+import com.utxorpc.v1beta.sync.AnyChainBlock
 import java.math.BigInteger
 
 object CardanoBlockDecoder {
@@ -271,10 +271,9 @@ object CardanoBlockDecoder {
     }
 
     private fun decodeParsedTx(tx: Tx): DecodedTransaction {
-        val common = tx.common
-        val txId = common.hash.toByteArray().toHexString()
+        val txId = tx.hash.toByteArray().toHexString()
         val inputs =
-            common.inputsList.map { input ->
+            tx.inputsList.map { input ->
                 DecodedTxInput(
                     txId = input.txHash.toByteArray().toHexString(),
                     index = input.outputIndex.toLong(),
@@ -292,13 +291,13 @@ object CardanoBlockDecoder {
                 emptyList()
             }
         val referenceInputs =
-            common.referenceInputsList.map { input ->
+            tx.referenceInputsList.map { input ->
                 DecodedTxInput(
                     txId = input.txHash.toByteArray().toHexString(),
                     index = input.outputIndex.toLong(),
                 )
             }
-        val outputs = common.outputsList.map(::decodeParsedTxOutput)
+        val outputs = tx.outputsList.map(::decodeParsedTxOutput)
         val collateralReturn =
             if (tx.hasCollateral() && tx.collateral.hasCollateralReturn()) {
                 decodeParsedTxOutput(tx.collateral.collateralReturn)
@@ -306,7 +305,7 @@ object CardanoBlockDecoder {
                 null
             }
         val mintAssets =
-            common.mintList.flatMap { multiAsset ->
+            tx.mintList.flatMap { multiAsset ->
                 val policyHex = multiAsset.policyId.toByteArray().toHexString()
                 multiAsset.assetsList.map { asset ->
                     DecodedNativeAsset(
@@ -320,8 +319,8 @@ object CardanoBlockDecoder {
         val witnessDatums = mutableMapOf<String, String>()
 
         val redeemers =
-            if (common.hasWitnesses()) {
-                common.witnesses.redeemersList.map { redeemer ->
+            if (tx.hasWitnesses()) {
+                tx.witnesses.redeemersList.map { redeemer ->
                     DecodedRedeemer(
                         tag = UtxoRpcMappers.redeemerPurposeToTag(redeemer.purpose),
                         index = redeemer.index.toLong(),
@@ -335,14 +334,14 @@ object CardanoBlockDecoder {
             }
 
         val metadataMap = mutableMapOf<String, ChainMetadata>()
-        if (common.hasAuxiliary()) {
-            common.auxiliary.metadataList.forEach { entry ->
+        if (tx.hasAuxiliary()) {
+            tx.auxiliary.metadataList.forEach { entry ->
                 metadataMap[entry.label.toString()] = UtxoRpcMappers.toChainMetadata(entry.value)
             }
         }
 
-        val validityStart = if (common.hasValidity() && common.validity.start > 0L) common.validity.start else null
-        val ttl = if (common.hasValidity() && common.validity.ttl > 0L) common.validity.ttl else null
+        val validityStart = if (tx.hasValidity() && tx.validity.start > 0L) tx.validity.start else null
+        val ttl = if (tx.hasValidity() && tx.validity.ttl > 0L) tx.validity.ttl else null
 
         return DecodedTransaction(
             id = txId,

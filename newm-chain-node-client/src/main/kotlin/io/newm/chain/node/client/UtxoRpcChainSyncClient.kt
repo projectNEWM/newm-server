@@ -8,10 +8,10 @@ import io.newm.chain.util.model.ChainPoint
 import io.newm.chain.util.model.ChainSyncEvent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
-import utxorpc.v1.sync.Sync.FollowTipResponse
-import utxorpc.v1.sync.SyncServiceGrpcKt
-import utxorpc.v1.sync.blockRef
-import utxorpc.v1.sync.followTipRequest
+import com.utxorpc.v1beta.sync.FollowTipResponse
+import com.utxorpc.v1beta.sync.SyncServiceGrpcKt
+import com.utxorpc.v1beta.sync.blockRef
+import com.utxorpc.v1beta.sync.followTipRequest
 
 class UtxoRpcChainSyncClient(
     channel: Channel,
