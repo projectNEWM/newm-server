@@ -417,16 +417,24 @@ class NewmChainService : NewmChainGrpcKt.NewmChainCoroutineImplBase() {
                         // Make sure this utxo is not spent by checking liveUtxos on the address
                         val response = queryLiveUtxos(queryUtxosRequest { address = request.address })
                         val lovelace = it.lovelace.toString()
-                        response.utxosList.firstOrNull { utxo ->
-                            (utxo.hash == it.hash) &&
-                                (utxo.ix == it.ix) &&
-                                (utxo.lovelace == lovelace) &&
-                                (requestNativeAssetMap == utxo.nativeAssetsList.grpcToModelNativeAssetMap())
-                        }
+                        val isLive =
+                            response.utxosList.any { utxo ->
+                                (utxo.hash == it.hash) &&
+                                    (utxo.ix == it.ix) &&
+                                    (utxo.lovelace == lovelace) &&
+                                    (requestNativeAssetMap == utxo.nativeAssetsList.grpcToModelNativeAssetMap())
+                            }
 
-                        monitorPaymentAddressResponse {
-                            success = true
-                            message = "Payment Received"
+                        if (isLive) {
+                            monitorPaymentAddressResponse {
+                                success = true
+                                message = "Payment Received"
+                            }
+                        } else {
+                            monitorPaymentAddressResponse {
+                                success = false
+                                message = "Payment UTxO was already spent!"
+                            }
                         }
                     }
                 }

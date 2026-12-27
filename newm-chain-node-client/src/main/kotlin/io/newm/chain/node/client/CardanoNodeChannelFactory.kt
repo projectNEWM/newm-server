@@ -3,12 +3,13 @@ package io.newm.chain.node.client
 import io.grpc.ManagedChannel
 import io.grpc.netty.NettyChannelBuilder
 import io.netty.channel.EventLoopGroup
+import io.netty.channel.MultiThreadIoEventLoopGroup
 import io.netty.channel.epoll.Epoll
 import io.netty.channel.epoll.EpollDomainSocketChannel
-import io.netty.channel.epoll.EpollEventLoopGroup
+import io.netty.channel.epoll.EpollIoHandler
 import io.netty.channel.kqueue.KQueue
 import io.netty.channel.kqueue.KQueueDomainSocketChannel
-import io.netty.channel.kqueue.KQueueEventLoopGroup
+import io.netty.channel.kqueue.KQueueIoHandler
 import io.netty.channel.unix.DomainSocketAddress
 import java.io.Closeable
 import java.util.concurrent.TimeUnit
@@ -43,7 +44,7 @@ object CardanoNodeChannelFactory {
 
         when {
             Epoll.isAvailable() -> {
-                eventLoopGroup = EpollEventLoopGroup()
+                eventLoopGroup = MultiThreadIoEventLoopGroup(EpollIoHandler.newFactory())
                 builder =
                     NettyChannelBuilder
                         .forAddress(address)
@@ -52,7 +53,7 @@ object CardanoNodeChannelFactory {
             }
 
             KQueue.isAvailable() -> {
-                eventLoopGroup = KQueueEventLoopGroup()
+                eventLoopGroup = MultiThreadIoEventLoopGroup(KQueueIoHandler.newFactory())
                 builder =
                     NettyChannelBuilder
                         .forAddress(address)

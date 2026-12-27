@@ -917,7 +917,7 @@ class LedgerRepositoryImpl : LedgerRepository {
 
     override fun upcertLedgerAssets(ledgerAssets: List<LedgerAsset>): List<LedgerAsset> {
         val mintedLedgerAssets = mutableMapOf<Long, LedgerAsset>()
-        ledgerAssets.map { ledgerAsset ->
+        ledgerAssets.forEach { ledgerAsset ->
             LedgerAssetsTable
                 .selectAll()
                 .where {
